@@ -49,31 +49,37 @@ docker compose ps          # les 4 services doivent être « Up », app « healt
 
 ### Variante : derrière le reverse proxy de l'entreprise
 
-Quand le HTTPS est assuré par le reverse proxy de l'entreprise (certificat `*.proximy.net`) et que la machine héberge déjà un proxy qui occupe les ports 80/443 (par exemple le Caddy d'une autre application), Nginx ne publie aucun port et ne porte aucun certificat : le proxy de la machine lui relaie le nom de l'application par un réseau Docker partagé.
+Quand le HTTPS est assuré par le reverse proxy de l'entreprise (certificat `*.proximy.net`) et que le port 80 de la machine est tenu par un frontal partagé entre plusieurs applications (un vhost par nom), Nginx ne publie aucun port et ne porte aucun certificat : le frontal lui relaie le nom de l'application par un réseau Docker partagé.
 
-Dans `.env`, en plus des variables ci-dessus : `RESEAU_PROXY` = nom du réseau Docker du proxy de la machine (`docker network ls`).
+Dans `.env`, en plus des variables ci-dessus : `RESEAU_PROXY` = nom du réseau Docker du frontal (`docker network ls`).
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.derriere-proxy.yml up -d --build
 ```
 
-Côté proxy de la machine, la cible est `badgeage-nginx:80`. Exemple pour Caddy, `10.226.5.10` étant le reverse proxy de l'entreprise :
+Côté frontal, la cible est `badgeage-nginx:80`. Exemple de vhost Nginx, `10.226.5.10` étant le reverse proxy de l'entreprise :
 
-```
-http://badgeage.proximy.net {
-	@revpr remote_ip 10.226.5.10
-	handle @revpr {
-		reverse_proxy badgeage-nginx:80 {
-			header_up X-Forwarded-For {header.X-Forwarded-For}
-		}
-	}
-	handle {
-		reverse_proxy badgeage-nginx:80
-	}
+```nginx
+set_real_ip_from 10.226.5.10;
+real_ip_header X-Forwarded-For;
+resolver 127.0.0.11 valid=10s;
+
+server {
+    listen 80;
+    server_name badgeage.proximy.net;
+    client_max_body_size 3m;
+
+    location / {
+        set $application http://badgeage-nginx:80;
+        proxy_pass $application;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
 }
 ```
 
-L'adresse du client n'est reprise de `X-Forwarded-For` que si la requête vient du reverse proxy de l'entreprise (qui doit écraser cet en-tête, pas le compléter) ; sinon c'est l'adresse réelle de l'appelant.
+L'adresse du client n'est reprise de `X-Forwarded-For` que si la requête vient du reverse proxy de l'entreprise (qui doit écraser cet en-tête, pas le compléter) ; sinon c'est l'adresse réelle de l'appelant. Le frontal transmet ensuite cette adresse en écrasant l'en-tête.
 
 Toutes les commandes de la partie 4 prennent alors les deux fichiers : `docker compose -f docker-compose.yml -f docker-compose.derriere-proxy.yml …`
 
