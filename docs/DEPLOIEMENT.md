@@ -47,6 +47,36 @@ docker compose up -d --build
 docker compose ps          # les 4 services doivent être « Up », app « healthy »
 ```
 
+### Variante : derrière le reverse proxy de l'entreprise
+
+Quand le HTTPS est assuré par le reverse proxy de l'entreprise (certificat `*.proximy.net`) et que la machine héberge déjà un proxy qui occupe les ports 80/443 (par exemple le Caddy d'une autre application), Nginx ne publie aucun port et ne porte aucun certificat : le proxy de la machine lui relaie le nom de l'application par un réseau Docker partagé.
+
+Dans `.env`, en plus des variables ci-dessus : `RESEAU_PROXY` = nom du réseau Docker du proxy de la machine (`docker network ls`).
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.derriere-proxy.yml up -d --build
+```
+
+Côté proxy de la machine, la cible est `badgeage-nginx:80`. Exemple pour Caddy, `10.226.5.10` étant le reverse proxy de l'entreprise :
+
+```
+http://badgeage.proximy.net {
+	@revpr remote_ip 10.226.5.10
+	handle @revpr {
+		reverse_proxy badgeage-nginx:80 {
+			header_up X-Forwarded-For {header.X-Forwarded-For}
+		}
+	}
+	handle {
+		reverse_proxy badgeage-nginx:80
+	}
+}
+```
+
+L'adresse du client n'est reprise de `X-Forwarded-For` que si la requête vient du reverse proxy de l'entreprise (qui doit écraser cet en-tête, pas le compléter) ; sinon c'est l'adresse réelle de l'appelant.
+
+Toutes les commandes de la partie 4 prennent alors les deux fichiers : `docker compose -f docker-compose.yml -f docker-compose.derriere-proxy.yml …`
+
 ## 3. Premier paramétrage
 
 1. Créez le premier administrateur. Un mot de passe provisoire s'affiche ; il sera à changer à la première connexion :

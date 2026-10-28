@@ -1,0 +1,20 @@
+# Mode « derrière un reverse proxy » : la machine héberge déjà un proxy (par exemple le Caddy d'une
+# autre application) qui occupe les ports 80/443 et relaie le nom de l'application vers ce Nginx.
+#   docker compose -f docker-compose.yml -f docker-compose.derriere-proxy.yml up -d --build
+# Dans .env : RESEAU_PROXY = nom du réseau Docker auquel ce proxy est rattaché.
+# Côté proxy, la cible est badgeage-nginx:80. Voir docs/DEPLOIEMENT.md.
+
+services:
+  nginx:
+    ports: !reset []
+    volumes: !override
+      - ./nginx/derriere-proxy.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      default:
+      proxy:
+        aliases: [badgeage-nginx]
+
+networks:
+  proxy:
+    name: ${RESEAU_PROXY:?Renseignez RESEAU_PROXY dans .env}
+    external: true
