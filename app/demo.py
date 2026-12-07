@@ -39,7 +39,10 @@ UTILISATEURS = [
     ("S002", "Moreau", "Inès", "salarie", "STAINS", "M001", "35", False),
     ("S003", "Garcia", "Hugo", "salarie", "STAINS", "M001", "24.5", False),
     ("S004", "Roux", "Chloé", "salarie", "CRETEIL", None, "35", False),
+    ("S005", "Fontaine", "Camille", "salarie", "STAINS", "M001", "36.75", False),
 ]
+# Statuts de démonstration (les autres comptes sont « Employé »).
+STATUTS_DEMO = {"M001": ("cadre", None), "S005": ("cadre_forfait", 218)}
 
 
 def vider(db: Session) -> None:
@@ -70,6 +73,10 @@ def charger(db: Session) -> None:
         db.add(x)
         db.flush()
         u[mat] = x
+    for mat, (statut, jours) in STATUTS_DEMO.items():
+        u[mat].statut, u[mat].jours_forfait = statut, jours
+        if statut == "cadre":
+            u[mat].heures_hebdo = Decimal("36.75")
     # Domicile de démonstration de Lucas (télétravail), à 2 km de l'agence de Stains.
     u["S001"].ville, u["S001"].code_postal = "Pierrefitte-sur-Seine", "93380"
     u["S001"].domicile_lat, u["S001"].domicile_lon = 48.9650, 2.3610
@@ -117,6 +124,13 @@ def _badgeages(db: Session, u: dict[str, Utilisateur]) -> None:
         ajout("S002", "entree", j, 21, 45, appareil="ordinateur", precision_m=60)
         ajout("S002", "sortie", j + timedelta(days=1), 5, 30, appareil="ordinateur", precision_m=420,
               zone_statut="indetermine" if n % 9 == 2 else "dans_zone")
+
+    # Camille : cadre au forfait jours, longues journées (sans alerte de durée) et, certains
+    # mardis, un départ tardif suivi d'une arrivée matinale (repos de moins de 11 h).
+    for j in ouvres:
+        tard = j.weekday() == 1 and j + timedelta(days=1) < hier
+        ajout("S005", "entree", j, 7 if j.weekday() == 2 else 8, 30)
+        ajout("S005", "sortie", j, 23 if tard else 19, 45 if not tard else 0)
 
     # Hugo : temps partiel (lundi, mardi, jeudi), une journée longue et un départ oublié.
     for n, j in enumerate(x for x in ouvres if x.weekday() in (0, 1, 3)):

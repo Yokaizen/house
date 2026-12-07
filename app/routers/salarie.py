@@ -74,7 +74,7 @@ def mes_badgeages(request: Request, mois: str | None = None, u: Utilisateur = De
     s = syntheses(db, [u], debut, fin)[0]
     prec, suiv = ajouter_mois(annee, m, -1), ajouter_mois(annee, m, 1)
     return rendre(request, "salarie/historique.html", s=s, jours=journees_en_liste(s), annee=annee, mois=m,
-                  corriger_soi=peut_corriger(db, u, u),
+                  corriger_soi=peut_corriger(db, u, u), durees=not u.forfait_jours,
                   prec=f"{prec[0]}-{prec[1]:02d}",
                   suiv=f"{suiv[0]}-{suiv[1]:02d}" if date(*suiv, 1) <= j else None)
 

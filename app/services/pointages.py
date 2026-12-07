@@ -469,7 +469,9 @@ class Journee:
         return [a for a in self.alertes if a in ALERTES_GRAVES]
 
 
-def construire_journees(postes: list[Poste], regles: dict) -> dict[date, Journee]:
+def construire_journees(postes: list[Poste], regles: dict, forfait_jours: bool = False) -> dict[date, Journee]:
+    """Regroupe les postes par jour et calcule les alertes. Pour un cadre au forfait jours,
+    la seule alerte de durée est le repos quotidien insuffisant."""
     journees: dict[date, Journee] = {}
     for poste in postes:
         journees.setdefault(poste.jour, Journee(poste.jour)).postes.append(poste)
@@ -500,9 +502,9 @@ def construire_journees(postes: list[Poste], regles: dict) -> dict[date, Journee
             j.repos_avant = premier_debut - fin_precedente
             if j.repos_avant < timedelta(hours=regles["alerte_repos_quotidien_h"]):
                 premier.alertes.insert(0, "repos")
-        if j.duree > timedelta(hours=regles["alerte_duree_jour_h"]):
+        if not forfait_jours and j.duree > timedelta(hours=regles["alerte_duree_jour_h"]):
             dernier.alertes.append("duree_jour")
-        if j.amplitude and j.amplitude > timedelta(hours=regles["alerte_amplitude_h"]):
+        if not forfait_jours and j.amplitude and j.amplitude > timedelta(hours=regles["alerte_amplitude_h"]):
             dernier.alertes.append("amplitude")
         for poste in j.postes:
             poste.alertes = list(dict.fromkeys(poste.alertes))
@@ -531,8 +533,18 @@ class Synthese:
         return sum((j.duree for j in self.journees_periode), timedelta())
 
     @property
+    def forfait(self) -> bool:
+        return self.utilisateur.forfait_jours
+
+    @property
     def jours_travailles(self) -> int:
+        """Jours complets : avec au moins une arrivée et un départ."""
         return sum(1 for j in self.journees_periode if j.duree > timedelta())
+
+    @property
+    def jours_badges(self) -> int:
+        """Forfait jours : une journée comportant un badgeage compte pour 1."""
+        return len(self.journees_periode)
 
     @property
     def duree_attendue(self) -> timedelta:
@@ -585,9 +597,9 @@ class Synthese:
         for (annee, num), js in sorted(par_semaine.items()):
             duree = sum((x.duree for x in js), timedelta())
             resultat.append({
-                "annee": annee, "numero": num, "duree": duree,
-                "contrat": timedelta(hours=float(self.heures_contrat)),
-                "alertes": ["duree_semaine"] if duree > seuil else [],
+                "annee": annee, "numero": num, "duree": duree, "jours": len(js),
+                "contrat": None if self.forfait else timedelta(hours=float(self.heures_contrat)),
+                "alertes": ["duree_semaine"] if duree > seuil and not self.forfait else [],
             })
         return resultat
 
@@ -619,7 +631,7 @@ def syntheses(db: Session, utilisateurs: list[Utilisateur], debut: date, fin: da
     resultat = []
     for u in utilisateurs:
         postes = apparier(par_utilisateur[u.id], duree_max)
-        resultat.append(Synthese(u, debut, fin, construire_journees(postes, regles),
+        resultat.append(Synthese(u, debut, fin, construire_journees(postes, regles, u.forfait_jours),
                                  u.heures_hebdo or Decimal("35"), regles))
     return resultat
 

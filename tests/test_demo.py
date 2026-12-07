@@ -16,12 +16,12 @@ def test_chargement_idempotent_et_reinitialisation(monkeypatch, db):
     monkeypatch.setenv("DEMO", "1")
     assert demo.main([]) == 0
     n = db.query(Pointage).count()
-    assert db.query(Utilisateur).count() == 7 and db.query(Etablissement).count() == 6 and n > 100
+    assert db.query(Utilisateur).count() == 8 and db.query(Etablissement).count() == 6 and n > 100
     assert demo.main([]) == 0  # deuxième lancement : rien ne change
     assert db.query(Pointage).count() == n
     assert demo.main(["--forcer"]) == 0
     db.expire_all()
-    assert db.query(Utilisateur).count() == 7 and db.query(Pointage).count() == n
+    assert db.query(Utilisateur).count() == 8 and db.query(Pointage).count() == n
 
 
 def test_cas_de_demonstration_presents(monkeypatch, db):
@@ -33,6 +33,8 @@ def test_cas_de_demonstration_presents(monkeypatch, db):
     assert s["S001"].compte_alertes().get("hors_zone") and s["S001"].compte_alertes().get("manuel")
     assert s["S003"].compte_alertes().get("sortie_manquante") and s["S003"].compte_alertes().get("duree_jour")
     assert s["S004"].compte_alertes().get("indisponible")
+    assert u["S005"].forfait_jours and s["S005"].compte_alertes().get("repos")
+    assert not s["S005"].compte_alertes().get("duree_jour") and not s["S005"].compte_alertes().get("amplitude")
     lieux = {p.lieu for p in db.query(Pointage).filter_by(utilisateur_id=u["S001"].id)}
     assert {"site", "domicile"} <= lieux
     # Une journée mixte : arrivée sur site, départ depuis le domicile.

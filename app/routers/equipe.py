@@ -88,7 +88,8 @@ def export(request: Request, u: Utilisateur = Depends(utilisateur_connecte), db:
     lignes = syntheses(db, _perimetre(db, u, f["etablissement"], f["manager"], f["q"]), f["debut"], f["fin"])
     if f["alertes"]:
         lignes = [s for s in lignes if s.nb_alertes_graves]
-    flux = exporter_excel(lignes, f["debut"], f["fin"], mois_entre(f["debut"], f["fin"]))
+    flux = exporter_excel(lignes, f["debut"], f["fin"], mois_entre(f["debut"], f["fin"]),
+                          durees_forfait=u.vue_globale)
     nom = f"badgeages_{f['debut']:%Y%m%d}_{f['fin']:%Y%m%d}.xlsx"
     return StreamingResponse(flux, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                              headers={"Content-Disposition": f'attachment; filename="{nom}"'})
@@ -110,6 +111,7 @@ def detail(uid: int, request: Request, u: Utilisateur = Depends(utilisateur_conn
     f = _filtres(request)
     s = syntheses(db, [cible], f["debut"], f["fin"])[0]
     return rendre(request, "equipe/detail.html", cible=cible, s=s, f=f, jours=journees_en_liste(s),
+                  durees=u.vue_globale or not cible.forfait_jours,
                   PERIODES=PERIODES, corriger=peut_corriger(db, u, cible), valider=peut_valider(db, u, cible),
                   retour=request.url.query, aujourdhui=aujourd_hui().isoformat(),
                   date_min=limite.isoformat() if (limite := date_min_correction(u)) else "")

@@ -6,7 +6,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from app.models import LIEUX, ZONE_LIBELLES
+from app.models import LIEUX, STATUTS, ZONE_LIBELLES
 from app.services.pointages import ALERTES, Synthese
 from app.services.temps import format_date, format_heure, libelle_mois
 
@@ -59,35 +59,44 @@ def _entete_feuille(ws, titre: str, debut: date, fin: date) -> None:
     ws.sheet_view.showGridLines = False
 
 
-def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tuple[int, int]]) -> BytesIO:
+def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tuple[int, int]],
+                   durees_forfait: bool = True) -> BytesIO:
+    """durees_forfait : inclure les durées des cadres au forfait jours (export RH et admin) ;
+    faux pour l'export d'un manager, qui ne voit pas leurs durées."""
     wb = Workbook()
 
     # --- Synthèse -----------------------------------------------------------
     ws = wb.active
     ws.title = "Synthèse"
     _entete_feuille(ws, "Badgeages : synthèse", debut, fin)
-    entetes = ["Matricule", "Nom", "Prénom", "Établissement", "Manager", "Contrat hebdo (h)", "Jours complets",
-               "Durée badgée", "Durée théorique", "Écart", "Alertes", "Saisies manuelles", "Jours avec hors zone"]
+    entetes = ["Matricule", "Nom", "Prénom", "Établissement", "Manager", "Statut", "Contrat hebdo (h)",
+               "Forfait annuel (jours)", "Jours complets", "Jours travaillés (forfait jours)", "Durée badgée",
+               "Durée théorique", "Écart", "Alertes", "Saisies manuelles", "Jours avec hors zone"]
     multi_mois = len(mois) > 1
     if multi_mois:
         entetes += [libelle_mois(a, m).capitalize() for a, m in mois]
     donnees = []
     for s in lignes:
         u, c = s.utilisateur, s.compte_alertes()
+        durees = durees_forfait or not s.forfait
         ligne = [u.matricule, u.nom, u.prenom, u.etablissement.nom if u.etablissement else "",
-                 u.manager.nom_complet if u.manager else "", float(s.heures_contrat), s.jours_travailles,
-                 _h(s.duree), _h(s.duree_attendue), _h(s.ecart), s.nb_alertes_graves, c.get("manuel", 0),
-                 c.get("hors_zone", 0)]
+                 u.manager.nom_complet if u.manager else "", STATUTS.get(u.statut, ""),
+                 None if s.forfait else float(s.heures_contrat), (u.jours_forfait or 218) if s.forfait else None,
+                 s.jours_travailles, s.jours_badges if s.forfait else None, _h(s.duree) if durees else None,
+                 None if s.forfait else _h(s.duree_attendue), None if s.forfait else _h(s.ecart),
+                 s.nb_alertes_graves, c.get("manuel", 0), c.get("hors_zone", 0)]
         if multi_mois:
             pm = s.par_mois()
-            ligne += [_h(pm.get(m, timedelta())) for m in mois]
+            ligne += [_h(pm.get(m, timedelta())) if durees else None for m in mois]
         donnees.append(ligne)
-    formats = {8: _FORMAT_H, 9: _FORMAT_H, 10: _FORMAT_H}
-    formats.update({14 + i: _FORMAT_H for i in range(len(mois) if multi_mois else 0)})
-    _tableau(ws, 4, entetes, donnees, formats, [12, 18, 16, 18, 22, 10, 10, 12, 12, 12, 9, 10, 9] + [12] * len(mois))
+    formats = {11: _FORMAT_H, 12: _FORMAT_H, 13: _FORMAT_H}
+    formats.update({17 + i: _FORMAT_H for i in range(len(mois) if multi_mois else 0)})
+    _tableau(ws, 4, entetes, donnees, formats,
+             [12, 18, 16, 18, 22, 18, 10, 10, 10, 12, 12, 12, 12, 9, 10, 10] + [12] * len(mois))
     note = ws.cell(len(donnees) + 6, 1,
                    "Durée théorique : contrat hebdomadaire ÷ 5 par jour ouvré (hors jours fériés) jusqu'à "
-                   "aujourd'hui. Les absences (congés, maladie) ne sont pas prises en compte.")
+                   "aujourd'hui. Les absences (congés, maladie) ne sont pas prises en compte. Cadres au forfait "
+                   "jours : suivi en jours travaillés (une journée badgée compte pour 1), sans durée théorique.")
     note.font = _sous_titre
 
     # --- Détail par journée -------------------------------------------------
@@ -101,7 +110,7 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
                 e, so = poste.entree, poste.sortie
                 detail.append([
                     u.matricule, u.nom, u.prenom, j.jour, format_heure(poste.debut), format_heure(poste.fin),
-                    _h(poste.duree),
+                    _h(poste.duree) if durees_forfait or not s.forfait else None,
                     _origine(e), ZONE_LIBELLES.get(e.zone_statut, "") if e else "", _lieu(e),
                     _origine(so), ZONE_LIBELLES.get(so.zone_statut, "") if so else "", _lieu(so),
                     "; ".join(x.motif for x in poste.pointages if x.motif) or "",

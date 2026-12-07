@@ -29,7 +29,8 @@
 
 <div class="feuille">
   <p class="discret">Du {{ f.debut|date_fr }} au {{ f.fin|date_fr }} · {{ lignes|length }} collaborateur(s).
-    Durée théorique : contrat ÷ 5 par jour ouvré jusqu'à aujourd'hui, hors absences.</p>
+    Durée théorique : contrat ÷ 5 par jour ouvré jusqu'à aujourd'hui, hors absences.
+    Cadres au forfait jours : suivi en jours travaillés{{ ', durée indicative' if moi.vue_globale else ', sans durée' }}.</p>
   <div class="defilant">
   <table>
     <thead><tr>
@@ -41,16 +42,19 @@
     <tbody>
     {% for s in lignes %}
       {% set c = s.compte_alertes() %}
+      {% set sans_duree = s.forfait and not moi.vue_globale %}
       <tr>
         <td class="nom"><a href="/equipe/{{ s.utilisateur.id }}?{{ requete }}"><strong>{{ s.utilisateur.nom }} {{ s.utilisateur.prenom }}</strong></a>
-          <div class="discret">{{ s.utilisateur.matricule }}{% if s.utilisateur.manager and moi.vue_globale %} · {{ s.utilisateur.manager.nom_complet }}{% endif %}</div></td>
+          <div class="discret">{{ s.utilisateur.matricule }}{% if s.utilisateur.manager and moi.vue_globale %} · {{ s.utilisateur.manager.nom_complet }}{% endif %}</div>
+          {% if s.forfait %}<div class="discret">Forfait jours : <strong>{{ s.jours_badges }} j travaillé(s)</strong></div>{% endif %}</td>
         {% if moi.vue_globale %}<td class="masque-mobile">{{ s.utilisateur.etablissement.nom if s.utilisateur.etablissement else '–' }}</td>{% endif %}
         <td class="num">{{ s.jours_travailles }}</td>
-        <td class="num"><strong>{{ s.duree|duree }}</strong></td>
-        <td class="num">{{ s.duree_attendue|duree }}</td>
-        <td class="num {{ 'negatif' if s.ecart.total_seconds() < 0 }}">{{ s.ecart|duree(true) }}</td>
+        <td class="num">{% if sans_duree %}<span class="discret">–</span>{% else %}<strong>{{ s.duree|duree }}</strong>{% endif %}</td>
+        {% if s.forfait %}<td class="num"><span class="discret" title="Cadre au forfait jours">–</span></td><td class="num"><span class="discret">–</span></td>
+        {% else %}<td class="num">{{ s.duree_attendue|duree }}</td>
+        <td class="num {{ 'negatif' if s.ecart.total_seconds() < 0 }}">{{ s.ecart|duree(true) }}</td>{% endif %}
         {% set pm = s.par_mois() %}
-        {% for cle in mois %}<td class="num">{{ pm.get(cle)|duree if pm.get(cle) else '–' }}</td>{% endfor %}
+        {% for cle in mois %}<td class="num">{{ pm.get(cle)|duree if pm.get(cle) and not sans_duree else '–' }}</td>{% endfor %}
         <td>{% for a, n in c.items() if a in ALERTES_GRAVES %}<span class="pastille grave">{{ COMPTEURS.get(a, ALERTES[a]) }} : {{ n }}{{ ' sem.' if a == 'duree_semaine' else ('' if a in COMPTEURS else ' j') }}</span> {% else %}<span class="discret">–</span>{% endfor %}
           {% if c.get('en_attente') %}<span class="pastille attente">{{ c.en_attente }} à valider</span>{% endif %}</td>
         <td class="num">{{ c.get('manuel', 0) }}</td>

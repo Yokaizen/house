@@ -31,6 +31,16 @@ def maintenant() -> datetime:
 
 # Valeurs autorisées (stockées en texte pour des migrations simples).
 ROLES = ("salarie", "manager", "rh", "admin")
+# Statut du salarié. Le contrat hebdomadaire est prérempli selon le statut (modifiable) ;
+# un cadre au forfait jours a un nombre de jours de forfait à la place.
+STATUTS = {
+    "employe": "Employé",
+    "agent_maitrise": "Agent de maîtrise",
+    "cadre": "Cadre hors forfait",
+    "cadre_forfait": "Cadre au forfait jours",
+}
+HEURES_PAR_STATUT = {"employe": Decimal("35"), "agent_maitrise": Decimal("36.75"), "cadre": Decimal("36.75")}
+JOURS_FORFAIT_DEFAUT = 218
 ROLE_LIBELLES = {"salarie": "Salarié", "manager": "Manager", "rh": "RH", "admin": "Administrateur"}
 
 TYPES_POINTAGE = ("entree", "sortie")
@@ -82,6 +92,8 @@ class Utilisateur(Base):
     etablissement_id: Mapped[int | None] = mapped_column(ForeignKey("etablissements.id"))
     manager_id: Mapped[int | None] = mapped_column(ForeignKey("utilisateurs.id", ondelete="SET NULL"))
     heures_hebdo: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("35"))
+    statut: Mapped[str] = mapped_column(String(20), default="employe", server_default="employe")
+    jours_forfait: Mapped[int | None] = mapped_column(Integer)  # cadres au forfait jours uniquement
 
     # Domicile (télétravail). Seules les coordonnées géocodées de l'adresse
     # déclarée sont stockées, jamais celles d'un badgeage.
@@ -111,6 +123,10 @@ class Utilisateur(Base):
     @property
     def nom_complet(self) -> str:
         return f"{self.prenom} {self.nom}"
+
+    @property
+    def forfait_jours(self) -> bool:
+        return self.statut == "cadre_forfait"
 
     @property
     def domicile_localise(self) -> bool:
