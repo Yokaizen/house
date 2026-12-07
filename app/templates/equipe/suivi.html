@@ -13,7 +13,7 @@
 {% if moi.vue_globale %}
 <form class="feuille filtres" method="get" action="/equipe/heures-nuit.xlsx">
   <div class="champ"><label for="mois-nuit">Relevé des heures de nuit (paie)</label>
-    <input type="month" id="mois-nuit" name="mois" value="{{ aujourd_hui().strftime('%Y-%m') }}" required></div>
+    <input type="month" id="mois-nuit" name="mois" value="{{ mois_nuit }}" required></div>
   <input type="hidden" name="etablissement" value="{{ f.etablissement or '' }}"><input type="hidden" name="manager" value="{{ f.manager or '' }}">
   <div class="champ" style="flex:0"><button class="bouton secondaire" type="submit">Exporter les heures de nuit (Excel)</button></div>
   <p class="discret" style="flex-basis:100%;margin:0">Employés, agents de maîtrise et cadres hors forfait, selon la plage de nuit des paramètres. Filtres établissement et manager appliqués.</p>

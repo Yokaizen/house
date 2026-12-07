@@ -43,12 +43,25 @@ def lignes_nuit(s: Synthese, heure_debut: int, heure_fin: int) -> list[tuple[dat
     return res
 
 
-def exporter_heures_nuit(lignes: list[Synthese], annee: int, mois: int, heure_debut: int, heure_fin: int) -> BytesIO:
+def _remarque(poste) -> str:
+    """Signale les badgeages à vérifier avant la paie : saisis à la main, corrigés ou en attente."""
+    pointages = [p for p in (poste.entree, poste.sortie) if p is not None]
+    notes = []
+    if any(p.statut_validation == "en_attente" for p in pointages):
+        notes.append("Saisie à valider")
+    if any(p.source == "manuel" for p in pointages):
+        notes.append("Saisie manuelle")
+    if any(p.source == "correction" for p in pointages):
+        notes.append("Correction")
+    return ", ".join(notes)
+
+
+def exporter_heures_nuit(lignes: list[Synthese], annee: int, mois: int, fin: date,
+                         heure_debut: int, heure_fin: int) -> BytesIO:
     wb = Workbook()
     ws = wb.active
     ws.title = "Heures de nuit"
     debut = date(annee, mois, 1)
-    fin = lignes[0].fin if lignes else debut
     _entete_feuille(ws, f"Heures de nuit : {libelle_mois(annee, mois)}", debut, fin)
     synthese, detail = [], []
     for s in lignes:
@@ -60,7 +73,7 @@ def exporter_heures_nuit(lignes: list[Synthese], annee: int, mois: int, heure_de
                          _h(total), len({jour for jour, _, _ in nuits})])
         for jour, poste, d in nuits:
             detail.append([u.matricule, u.nom, u.prenom, jour, format_heure(poste.debut), format_heure(poste.fin),
-                           _h(poste.duree), _h(d)])
+                           _h(poste.duree), _h(d), _remarque(poste)])
     _tableau(ws, 4, ["Matricule", "Nom", "Prénom", "Statut", "Établissement", "Manager", "Heures de nuit",
                      "Jours avec heures de nuit"], synthese, {7: _FORMAT_H}, [12, 18, 16, 20, 18, 22, 12, 12])
     note = ws.cell(len(synthese) + 6, 1,
@@ -70,8 +83,9 @@ def exporter_heures_nuit(lignes: list[Synthese], annee: int, mois: int, heure_de
 
     wd = wb.create_sheet("Détail")
     _entete_feuille(wd, f"Heures de nuit : détail, {libelle_mois(annee, mois)}", debut, fin)
-    _tableau(wd, 4, ["Matricule", "Nom", "Prénom", "Jour", "Arrivée", "Départ", "Durée du poste", "Heures de nuit"],
-             detail, {4: "DD/MM/YYYY", 7: _FORMAT_H, 8: _FORMAT_H}, [12, 18, 16, 12, 9, 9, 12, 12])
+    _tableau(wd, 4, ["Matricule", "Nom", "Prénom", "Jour", "Arrivée", "Départ", "Durée du poste", "Heures de nuit",
+                     "Remarque"],
+             detail, {4: "DD/MM/YYYY", 7: _FORMAT_H, 8: _FORMAT_H}, [12, 18, 16, 12, 9, 9, 12, 12, 22])
     flux = BytesIO()
     wb.save(flux)
     flux.seek(0)
