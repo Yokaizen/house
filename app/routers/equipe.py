@@ -1,5 +1,5 @@
 """Suivi des badgeages : managers (leur équipe), RH et administrateurs (vue globale)."""
-from datetime import date, time
+from datetime import date, time, timedelta
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import StreamingResponse
@@ -29,6 +29,10 @@ from app.services.temps import aujourd_hui
 from app.templating import PERIODES, mois_entre, periode, rediriger, rendre
 
 router = APIRouter()
+
+# Affichage du suivi global : totaux de la période, ou une colonne par semaine ou par jour.
+VUES = {"totaux": "Totaux", "semaine": "Par semaine", "jour": "Par jour"}
+JOURS_MAX_VUE_JOUR = 31
 
 
 def _perimetre(db: Session, u: Utilisateur, etablissement: int | None, manager: int | None,
@@ -60,8 +64,27 @@ def _filtres(request: Request) -> dict:
         return int(v) if v and v.isdigit() else None
 
     code, debut, fin = periode(qp.get("periode"), qp.get("debut"), qp.get("fin"))
+    vue = qp.get("vue") if qp.get("vue") in VUES else "totaux"
     return {"periode": code, "debut": debut, "fin": fin, "etablissement": entier("etablissement"),
-            "manager": entier("manager"), "q": qp.get("q") or "", "alertes": qp.get("alertes") == "1"}
+            "manager": entier("manager"), "q": qp.get("q") or "", "alertes": qp.get("alertes") == "1", "vue": vue}
+
+
+
+def _colonnes(f: dict) -> tuple[list, str | None]:
+    """Colonnes du détail par semaine ou par jour (jusqu'à aujourd'hui) ; message si la période est trop longue."""
+    debut, fin = f["debut"], min(f["fin"], aujourd_hui())
+    if f["vue"] == "totaux" or fin < debut:
+        return [], None
+    if f["vue"] == "jour":
+        if (fin - debut).days + 1 > JOURS_MAX_VUE_JOUR:
+            return [], (f"L'affichage par jour est limité à {JOURS_MAX_VUE_JOUR} jours : "
+                        "choisissez une période plus courte ou l'affichage par semaine.")
+        return [debut + timedelta(days=i) for i in range((fin - debut).days + 1)], None
+    semaines, j = [], debut
+    while j <= fin:
+        semaines.append(j.isocalendar()[:2])
+        j += timedelta(days=7 - j.weekday())
+    return semaines, None
 
 
 @router.get("/equipe")
@@ -76,7 +99,10 @@ def suivi(request: Request, u: Utilisateur = Depends(utilisateur_connecte), db: 
         select(Utilisateur).where(Utilisateur.id.in_(select(Utilisateur.manager_id).where(
             Utilisateur.manager_id.is_not(None)))).order_by(Utilisateur.nom)).all() if u.vue_globale else []
     en_attente = _saisies_en_attente(db, u)
-    return rendre(request, "equipe/suivi.html", f=f, lignes=lignes, mois=mois if len(mois) > 1 else [],
+    colonnes, message_vue = _colonnes(f)
+    return rendre(request, "equipe/suivi.html", f=f, lignes=lignes,
+                  mois=mois if len(mois) > 1 and f["vue"] == "totaux" else [],
+                  VUES=VUES, colonnes=colonnes, message_vue=message_vue,
                   PERIODES=PERIODES, managers=managers, nb_en_attente=len(en_attente),
                   etablissements=db.scalars(select(Etablissement).order_by(Etablissement.nom)).all(),
                   requete=request.url.query)
