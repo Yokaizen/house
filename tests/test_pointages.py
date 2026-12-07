@@ -105,3 +105,49 @@ def test_synthese_contrat(db, donnees):
     assert s.duree_attendue == timedelta(hours=35)
     assert s.ecart == timedelta(hours=5)
     assert s.jours_travailles == 5
+
+
+def test_saisie_oubli_depart_avant_arrivee_refuse(db, donnees):
+    sal, j = donnees["sal"], aujourd_hui() - timedelta(days=2)
+    saisie_manuelle(db, sal, "entree", j, time(9), "Oubli")
+    with pytest.raises(ErreurMetier, match="ne peut pas être avant l'arrivée"):
+        saisie_manuelle(db, sal, "sortie", j, time(8), "Oubli")
+    assert saisie_manuelle(db, sal, "sortie", j, time(17), "Oubli").type == "sortie"
+
+
+def test_saisie_oubli_doublon_refuse(db, donnees):
+    sal, j = donnees["sal"], aujourd_hui() - timedelta(days=2)
+    saisie_manuelle(db, sal, "entree", j, time(9), "Oubli")
+    with pytest.raises(ErreurMetier, match="existe déjà"):
+        saisie_manuelle(db, sal, "entree", j, time(9), "Oubli")
+
+
+def test_saisie_oubli_journee_complete_refusee(db, donnees):
+    sal, j = donnees["sal"], aujourd_hui() - timedelta(days=2)
+    saisie_manuelle(db, sal, "entree", j, time(9), "Oubli")
+    saisie_manuelle(db, sal, "sortie", j, time(12), "Oubli")
+    with pytest.raises(ErreurMetier, match="déjà complète"):
+        saisie_manuelle(db, sal, "entree", j, time(14), "Oubli")
+    with pytest.raises(ErreurMetier, match="déjà complète"):
+        saisie_manuelle(db, sal, "sortie", j, time(18), "Oubli")
+    # Avec deux arrivées autorisées par jour, la pause badgée passe.
+    P.ecrire(db, "paires_max_par_jour", 2)
+    db.commit()
+    saisie_manuelle(db, sal, "entree", j, time(14), "Oubli")
+    saisie_manuelle(db, sal, "sortie", j, time(18), "Oubli")
+
+
+def test_saisie_oubli_poste_de_nuit_accepte(db, donnees):
+    sal, j = donnees["sal"], aujourd_hui() - timedelta(days=3)
+    saisie_manuelle(db, sal, "entree", j, time(21, 45), "Oubli")
+    saisie_manuelle(db, sal, "entree", j + timedelta(days=1), time(21, 45), "Oubli")
+    # Le départ de 5 h 30 ferme le poste de la veille : accepté malgré l'arrivée du soir.
+    saisie_manuelle(db, sal, "sortie", j + timedelta(days=1), time(5, 30), "Oubli")
+
+
+def test_saisie_refusee_par_manager_ne_compte_pas(db, donnees):
+    sal, j = donnees["sal"], aujourd_hui() - timedelta(days=2)
+    p = saisie_manuelle(db, sal, "entree", j, time(9), "Oubli")
+    p.statut_validation = "refuse"
+    db.commit()
+    saisie_manuelle(db, sal, "entree", j, time(9), "Oubli")

@@ -218,3 +218,12 @@ def test_correction_ne_change_pas_le_type(client_de, db, donnees):
     db.expire_all()
     assert db.get(Pointage, p.id).type == "entree"
     assert format_heure(db.get(Pointage, p.id).horodatage) == "08:30"
+
+
+def test_oubli_incoherent_message_clair(client_de, db, donnees):
+    c = client_de("sal")
+    j = (date.today() - timedelta(days=2)).isoformat()
+    c.post("/oubli", data={"csrf_token": c.csrf, "type": "entree", "jour": j, "heure": "09:00", "motif": "Oubli"})
+    r = c.post("/oubli", data={"csrf_token": c.csrf, "type": "sortie", "jour": j, "heure": "08:00", "motif": "Oubli"})
+    assert r.status_code == 400 and "ne peut pas être avant l&#39;arrivée du même jour (9 h 00)" in r.text
+    assert db.query(Pointage).count() == 1

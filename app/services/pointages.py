@@ -15,6 +15,8 @@ from app.services.geo import Lieu, evaluer_zone
 from app.services.temps import (
     aujourd_hui,
     debut_jour_utc,
+    format_date,
+    format_heure_fr,
     jours_ouvres,
     local_vers_utc,
     maintenant_utc,
@@ -131,6 +133,42 @@ def _controler_type(type_: str) -> None:
         raise ErreurMetier("Type de badgeage invalide.")
 
 
+def _controler_coherence(db: Session, cible: Utilisateur, type_: str, horodatage: datetime, regles: dict) -> None:
+    """Refuse un badgeage ajouté à la main qui rendrait la journée incohérente :
+    doublon exact, départ avant l'arrivée du même jour, journée déjà complète
+    (même limite d'arrivées par jour que le bouton de badgeage)."""
+    duree_max = timedelta(hours=regles["duree_max_poste_h"])
+    jour = vers_local(horodatage).date()
+    existants = db.scalars(
+        select(Pointage).where(Pointage.utilisateur_id == cible.id, Pointage.statut_validation != "refuse",
+                               Pointage.horodatage >= debut_jour_utc(jour - timedelta(days=2)),
+                               Pointage.horodatage < debut_jour_utc(jour + timedelta(days=3)))
+    ).all()
+    libelle = "arrivée" if type_ == "entree" else "départ"
+    minute = vers_local(horodatage).replace(second=0, microsecond=0)
+    for p in existants:
+        if p.type == type_ and vers_local(p.horodatage).replace(second=0, microsecond=0) == minute:
+            raise ErreurMetier(f"Ce badgeage existe déjà : {libelle} le {format_date(jour)} à {format_heure_fr(horodatage)}.")
+
+    candidat = Pointage(type=type_, horodatage=horodatage, statut_validation="valide", source="manuel")
+    postes = apparier([*existants, candidat], duree_max, maintenant=horodatage + duree_max + timedelta(seconds=1))
+    poste = next(x for x in postes if candidat in x.pointages)
+    if type_ == "sortie" and poste.entree is None:
+        apres = sorted(vers_utc(p.horodatage) for p in existants
+                       if p.type == "entree" and vers_local(p.horodatage).date() == jour
+                       and vers_utc(p.horodatage) > horodatage)
+        if apres:
+            raise ErreurMetier(f"Le départ ({format_heure_fr(horodatage)}) ne peut pas être avant l'arrivée "
+                               f"du même jour ({format_heure_fr(apres[0])}).")
+    maximum = regles["paires_max_par_jour"]
+    meme_jour = [x for x in postes if x.jour == poste.jour]
+    if sum(1 for x in meme_jour if (x.entree if type_ == "entree" else x.sortie)) > maximum:
+        raise ErreurMetier(
+            f"La journée du {format_date(poste.jour)} est déjà complète : {maximum} arrivée(s) et "
+            f"{maximum} départ(s) au maximum par jour, comme pour le bouton de badgeage. "
+            "En cas d'erreur sur un badgeage existant, demandez une correction.")
+
+
 def saisie_manuelle(db: Session, u: Utilisateur, type_: str, jour: date, heure: time, motif: str) -> Pointage:
     """« J'ai oublié de badger » : saisie par le salarié lui-même."""
     _controler_type(type_)
@@ -147,6 +185,7 @@ def saisie_manuelle(db: Session, u: Utilisateur, type_: str, jour: date, heure: 
             f"La saisie manuelle est limitée aux {regles['saisie_manuelle_jours_max']} derniers jours. "
             "Contactez votre manager pour une date plus ancienne."
         )
+    _controler_coherence(db, u, type_, horodatage, regles)
     p = Pointage(
         utilisateur_id=u.id,
         type=type_,
@@ -173,6 +212,7 @@ def ajout_par_responsable(db: Session, acteur: Utilisateur, cible: Utilisateur, 
     horodatage = local_vers_utc(jour, heure)
     if horodatage > maintenant_utc():
         raise ErreurMetier("Impossible de saisir un badgeage dans le futur.")
+    _controler_coherence(db, cible, type_, horodatage, P.tous(db))
     p = Pointage(
         utilisateur_id=cible.id, type=type_, horodatage=horodatage, source="correction",
         zone_statut="non_applicable", motif=motif[:1000], statut_validation="valide",
