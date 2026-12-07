@@ -14,6 +14,7 @@ Application web de badgeage des arrivées et départs des salariés, avec contr�
 
 **Manager**
 - Vue de son équipe (N-1, ou N-2 en option) sur la période en cours, un mois, 3, 6 ou 12 mois, ou une période libre, avec ventilation par mois.
+- Choix de l'affichage : totaux, heures par semaine ou heures par jour (31 jours au plus). Pour un cadre au forfait jours, seuls les jours travaillés apparaissent, sans durée.
 - Durée badgée, durée théorique, écart, points de vigilance : départ ou arrivée non badgés, durée journalière, amplitude, repos quotidien, durée hebdomadaire, hors zone.
 - Correction, ajout et suppression de badgeages avec motif obligatoire, tracés dans le journal d'audit.
 - Validation des saisies manuelles : prête, désactivée par défaut (paramètre).

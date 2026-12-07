@@ -50,6 +50,7 @@ Pour tester plusieurs rôles en même temps, ouvrez une fenêtre de navigation p
 **En tant que manager** (`M001`)
 - [ ] « Mon équipe » sur le mois en cours, puis sur 3 mois.
 - [ ] Cocher « Avec alertes ».
+- [ ] Affichage « Par semaine », puis « Par jour » sur le mois en cours : les heures de chacun, et des coches (✓) pour Camille, au forfait jours.
 - [ ] Ouvrir Inès : les postes de nuit sont rattachés au jour d'arrivée.
 - [ ] Corriger un badgeage de Hugo, avec un motif.
 - [ ] Vérifier que Chloé (`S004`) n'apparaît pas dans l'équipe.
