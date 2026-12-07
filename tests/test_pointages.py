@@ -195,3 +195,13 @@ def test_alerte_repos_sur_la_ligne_de_la_premiere_arrivee():
     depart_seul, matin = journee.postes
     assert depart_seul.entree is None
     assert "repos" not in depart_seul.alertes and "repos" in matin.alertes
+
+
+def test_semaines_sans_badgeage_affichees(db, donnees):
+    from datetime import date as d
+    sal = donnees["sal"]
+    s = syntheses(db, [sal], d(2026, 11, 1), d(2026, 11, 30))[0]
+    semaines = s.semaines()
+    assert [x["numero"] for x in semaines] == [44, 45, 46, 47, 48, 49]
+    assert all(x["duree"] == timedelta() for x in semaines)
+    assert semaines[2]["contrat"] == timedelta(hours=35)

@@ -560,8 +560,13 @@ class Synthese:
         return sum(n for a, n in self.compte_alertes().items() if a in ALERTES_GRAVES)
 
     def semaines(self) -> list[dict]:
+        """Toutes les semaines de la période jusqu'à aujourd'hui, y compris celles sans badgeage (0 h)."""
         seuil = timedelta(hours=self.regles["alerte_duree_semaine_h"])
         par_semaine: dict[tuple[int, int], list[Journee]] = defaultdict(list)
+        jour, fin = self.debut, min(self.fin, aujourd_hui())
+        while jour <= fin:
+            par_semaine[jour.isocalendar()[:2]]
+            jour += timedelta(days=7 - jour.weekday())
         for j in self.journees_periode:
             par_semaine[j.jour.isocalendar()[:2]].append(j)
         resultat = []
