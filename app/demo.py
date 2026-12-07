@@ -14,7 +14,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
-from app.models import Audit, Etablissement, Parametre, Pointage, SessionAuth, Utilisateur
+from app.models import JOURS_FORFAIT_DEFAUT, Audit, Etablissement, Parametre, Pointage, SessionAuth, Utilisateur
 from app.security import hacher
 from app.services.temps import aujourd_hui, local_vers_utc
 
@@ -42,7 +42,7 @@ UTILISATEURS = [
     ("S005", "Fontaine", "Camille", "salarie", "STAINS", "M001", "36.75", False),
 ]
 # Statuts de démonstration (les autres comptes sont « Employé »).
-STATUTS_DEMO = {"M001": ("cadre", None), "S005": ("cadre_forfait", 218)}
+STATUTS_DEMO = {"M001": ("cadre", None), "S005": ("cadre_forfait", JOURS_FORFAIT_DEFAUT)}
 
 
 def vider(db: Session) -> None:

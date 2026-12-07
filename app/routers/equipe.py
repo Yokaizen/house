@@ -111,7 +111,7 @@ def detail(uid: int, request: Request, u: Utilisateur = Depends(utilisateur_conn
     f = _filtres(request)
     s = syntheses(db, [cible], f["debut"], f["fin"])[0]
     return rendre(request, "equipe/detail.html", cible=cible, s=s, f=f, jours=journees_en_liste(s),
-                  durees=u.vue_globale or not cible.forfait_jours,
+                  durees=(u.vue_globale and u.id != cible.id) or not cible.forfait_jours,
                   PERIODES=PERIODES, corriger=peut_corriger(db, u, cible), valider=peut_valider(db, u, cible),
                   retour=request.url.query, aujourdhui=aujourd_hui().isoformat(),
                   date_min=limite.isoformat() if (limite := date_min_correction(u)) else "")

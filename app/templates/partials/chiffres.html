@@ -3,7 +3,7 @@
 <div class="grille" style="margin-bottom:18px">
   <div class="carte"><span class="sur-titre">Jours travaillés</span><span class="chiffre">{{ s.jours_badges }}</span>
     <span class="discret">Une journée badgée compte pour 1</span></div>
-  <div class="carte"><span class="sur-titre">Forfait annuel</span><span class="chiffre">{{ s.utilisateur.jours_forfait or 218 }} j</span>
+  <div class="carte"><span class="sur-titre">Forfait annuel</span><span class="chiffre">{{ s.utilisateur.jours_forfait or JOURS_FORFAIT_DEFAUT }} j</span>
     <span class="discret">Cadre au forfait jours</span></div>
   {% if durees %}<div class="carte"><span class="sur-titre">Durée badgée (indicative)</span><span class="chiffre">{{ s.duree|duree }}</span></div>{% endif %}
   <div class="carte"><span class="sur-titre">Points de vigilance</span><span class="chiffre {{ 'alerte' if s.nb_alertes_graves }}">{{ s.nb_alertes_graves }}</span></div>

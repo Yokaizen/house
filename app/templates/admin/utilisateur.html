@@ -33,8 +33,8 @@
         {% for code, lib in STATUTS.items() %}<option value="{{ code }}" {{ 'selected' if statut == code }}>{{ lib }}</option>{% endfor %}</select></div>
       <div class="champ" id="champ-heures" {{ 'hidden' if statut == 'cadre_forfait' }}><label for="heures_hebdo">Contrat hebdomadaire (h)</label><input type="text" inputmode="decimal" id="heures_hebdo" name="heures_hebdo" value="{{ val('heures_hebdo', 35) }}">
         <span class="aide">Prérempli selon le statut, modifiable (temps partiel).</span></div>
-      <div class="champ" id="champ-jours" {{ 'hidden' if statut != 'cadre_forfait' }}><label for="jours_forfait">Nombre de jours du forfait</label><input type="number" id="jours_forfait" name="jours_forfait" min="1" max="366" value="{{ val('jours_forfait', 218) }}">
-        <span class="aide">218 par défaut, modifiable (forfait réduit).</span></div>
+      <div class="champ" id="champ-jours" {{ 'hidden' if statut != 'cadre_forfait' }}><label for="jours_forfait">Nombre de jours du forfait</label><input type="number" id="jours_forfait" name="jours_forfait" min="1" max="366" value="{{ val('jours_forfait', JOURS_FORFAIT_DEFAUT) }}">
+        <span class="aide">{{ JOURS_FORFAIT_DEFAUT }} par défaut, modifiable (forfait réduit).</span></div>
     </div>
     <div class="ligne-champs">
       <div class="champ"><label for="date_sortie">Date de sortie</label><input type="date" id="date_sortie" name="date_sortie" value="{{ val('date_sortie') }}">
@@ -93,15 +93,22 @@
 <script>
 (function () {
   // Statut : préremplit le contrat (35 h ou 36 h 45) ou affiche le nombre de jours du forfait.
-  var HEURES = {{ HEURES_PAR_STATUT|tojson }};
+  // Un contrat déjà personnalisé (temps partiel, par exemple 28 h) n'est pas écrasé.
+  var HEURES = {{ HEURES_PAR_STATUT|tojson }}, JOURS = {{ JOURS_FORFAIT_DEFAUT|tojson }};
   var statut = document.getElementById("statut"), heures = document.getElementById("heures_hebdo"),
       jours = document.getElementById("jours_forfait");
+  function valeurParDefaut(texte) {
+    var v = parseFloat(String(texte).replace(",", ".").trim());
+    if (isNaN(v)) { return true; }
+    for (var code in HEURES) { if (HEURES[code] === v) { return true; } }
+    return false;
+  }
   statut.addEventListener("change", function () {
     var forfait = statut.value === "cadre_forfait";
     document.getElementById("champ-heures").hidden = forfait;
     document.getElementById("champ-jours").hidden = !forfait;
-    if (forfait) { if (!jours.value) { jours.value = 218; } }
-    else { heures.value = String(HEURES[statut.value]).replace(".", ","); }
+    if (forfait) { if (!jours.value) { jours.value = JOURS; } }
+    else if (valeurParDefaut(heures.value)) { heures.value = String(HEURES[statut.value]).replace(".", ","); }
   });
 })();
 </script>

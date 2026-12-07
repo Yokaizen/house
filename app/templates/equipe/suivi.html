@@ -42,7 +42,7 @@
     <tbody>
     {% for s in lignes %}
       {% set c = s.compte_alertes() %}
-      {% set sans_duree = s.forfait and not moi.vue_globale %}
+      {% set sans_duree = s.forfait and (not moi.vue_globale or s.utilisateur.id == moi.id) %}
       <tr>
         <td class="nom"><a href="/equipe/{{ s.utilisateur.id }}?{{ requete }}"><strong>{{ s.utilisateur.nom }} {{ s.utilisateur.prenom }}</strong></a>
           <div class="discret">{{ s.utilisateur.matricule }}{% if s.utilisateur.manager and moi.vue_globale %} · {{ s.utilisateur.manager.nom_complet }}{% endif %}</div>

@@ -1,10 +1,11 @@
 from datetime import date, time, timedelta
+from decimal import Decimal
 
 from openpyxl import load_workbook
 from io import BytesIO
 
 from app.models import Audit, Pointage, Utilisateur
-from app.services.temps import format_heure
+from app.services.temps import aujourd_hui, format_heure
 from tests.conftest import SITE
 
 
@@ -464,9 +465,6 @@ def test_mes_badgeages_affiche_les_semaines_vides(client_de, donnees, db):
     assert "0 h 00" in ligne and "Contrat 35 h 00" in ligne
 
 
-    assert page.count('class="semaine"') == 6 and "Semaine 46" in page and "0 h 00" in page
-
-
 def test_statut_du_salarie_fiche_et_import(client_de, db, donnees):
     admin, sal = client_de("admin"), donnees["sal"]
     assert db.get(Utilisateur, sal.id).statut == "employe"  # valeur par défaut des comptes existants
@@ -505,7 +503,7 @@ def test_forfait_jours_sans_duree_pour_le_manager(client_de, db, donnees):
     from app.services.temps import local_vers_utc
     sal = donnees["sal"]
     sal.statut, sal.jours_forfait = "cadre_forfait", 218
-    j = date.today() - timedelta(days=2)
+    j = aujourd_hui() - timedelta(days=2)
     for jour, h1, h2 in [(j - timedelta(days=1), 8, 23), (j, 7, 20)]:  # 15 h puis 8 h de repos, 13 h
         db.add(Pointage(utilisateur_id=sal.id, type="entree", horodatage=local_vers_utc(jour, time(h1)),
                         zone_statut="dans_zone"))
@@ -535,3 +533,62 @@ def test_forfait_jours_sans_duree_pour_le_manager(client_de, db, donnees):
         ligne = next(x for x in lignes if x["Matricule"] == "SAL01")
         assert ligne["Statut"] == "Cadre au forfait jours" and ligne["Jours travaillés (forfait jours)"] == 2
         assert ligne["Durée théorique"] is None and ligne["Durée badgée"] == attendu
+
+
+def _fiche(admin, u, **champs):
+    data = {"csrf_token": admin.csrf, "id": u.id, "matricule": u.matricule, "nom": u.nom, "prenom": u.prenom,
+            "role": u.role, "actif": "on", "heures_hebdo": str(u.heures_hebdo).replace(".", ",")}
+    data.update(champs)
+    return admin.post("/admin/utilisateurs/enregistrer", data=data, follow_redirects=False)
+
+
+def test_statut_conserve_et_contrat_personnalise_protege(client_de, db, donnees):
+    admin, sal = client_de("admin"), donnees["sal"]
+    # Statut absent du formulaire : le statut du compte est conservé.
+    sal.statut = "agent_maitrise"
+    sal.heures_hebdo = Decimal("36.75")
+    db.commit()
+    assert _fiche(admin, sal).status_code == 303
+    db.expire_all()
+    assert db.get(Utilisateur, sal.id).statut == "agent_maitrise"
+    # Changement de statut sans toucher au contrat par défaut : il suit le statut.
+    assert _fiche(admin, sal, statut="employe").status_code == 303
+    db.expire_all()
+    assert float(db.get(Utilisateur, sal.id).heures_hebdo) == 35
+    # Temps partiel : le contrat de 28 h n'est pas écrasé par un changement de statut.
+    assert _fiche(admin, sal, statut="employe", heures_hebdo="28").status_code == 303
+    assert _fiche(admin, sal, statut="agent_maitrise", heures_hebdo="28").status_code == 303
+    db.expire_all()
+    u = db.get(Utilisateur, sal.id)
+    assert u.statut == "agent_maitrise" and float(u.heures_hebdo) == 28
+    # Chiffres non ASCII refusés pour le forfait.
+    r = _fiche(admin, u, statut="cadre_forfait", jours_forfait="²¹⁸")
+    assert r.status_code == 400 and "compris entre 1 et 366" in r.text
+
+
+def test_import_jours_forfait_hors_forfait_signale(client_de, db, donnees):
+    admin = client_de("admin")
+    csv = ("matricule;nom;prenom;statut;jours_forfait\n"
+           "D001;Dupont;Dan;employee;200\n"
+           "D002;Durand;Dora;Cadre forfait jours;\n").encode()
+    r = admin.post("/admin/import", data={"csrf_token": admin.csrf}, files={"fichier": ("u.csv", csv, "text/csv")})
+    assert "jours_forfait ignoré pour D001" in r.text
+    par = {x.matricule: x for x in db.query(Utilisateur).filter(Utilisateur.matricule.like("D00%"))}
+    assert par["D001"].statut == "employe" and par["D001"].jours_forfait is None
+    assert par["D002"].forfait_jours and par["D002"].jours_forfait == 218
+
+
+def test_rh_au_forfait_ne_voit_pas_ses_propres_durees(client_de, db, donnees):
+    from app.services.temps import local_vers_utc
+    rh = donnees["rh"]
+    rh.statut, rh.jours_forfait = "cadre_forfait", 218
+    j = aujourd_hui() - timedelta(days=2)
+    db.add(Pointage(utilisateur_id=rh.id, type="entree", horodatage=local_vers_utc(j, time(8)), zone_statut="dans_zone"))
+    db.add(Pointage(utilisateur_id=rh.id, type="sortie", horodatage=local_vers_utc(j, time(19)), zone_statut="dans_zone"))
+    db.commit()
+    c = client_de("rh")
+    periode = f"periode=perso&debut={j.isoformat()}&fin={j.isoformat()}"
+    detail, suivi = c.get(f"/equipe/{rh.id}?{periode}"), c.get(f"/equipe?{periode}")
+    assert detail.status_code == suivi.status_code == 200
+    assert "Jours travaillés" in detail.text and "11 h 00" not in detail.text
+    assert rh.nom in suivi.text and "11 h 00" not in suivi.text

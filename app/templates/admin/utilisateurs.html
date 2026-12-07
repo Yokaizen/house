@@ -25,7 +25,7 @@
     <td>{{ x.matricule }}</td>
     <td class="nom">{% if moi.est_admin or x.role in ('salarie', 'manager') %}<a href="/admin/utilisateurs/{{ x.id }}"><strong>{{ x.nom }} {{ x.prenom }}</strong></a>{% else %}<strong>{{ x.nom }} {{ x.prenom }}</strong>{% endif %}{% if not x.actif %} <span class="pastille">Inactif</span>{% endif %}</td>
     <td>{{ ROLE_LIBELLES[x.role] }}</td>
-    <td>{{ STATUTS[x.statut] }}{% if x.forfait_jours %} ({{ x.jours_forfait or 218 }} j){% elif x.heures_hebdo %} · {{ '%g'|format(x.heures_hebdo|float) }} h{% endif %}</td>
+    <td>{{ STATUTS[x.statut] }}{% if x.forfait_jours %} ({{ x.jours_forfait or JOURS_FORFAIT_DEFAUT }} j){% elif x.heures_hebdo %} · {{ '%g'|format(x.heures_hebdo|float) }} h{% endif %}</td>
     <td>{{ x.etablissement.nom if x.etablissement else '–' }}</td>
     <td>{{ x.manager.nom_complet if x.manager else '–' }}</td>
     <td>{% if not x.teletravail_autorise %}<span class="discret">Sans télétravail</span>{% elif x.domicile_localise %}<span class="pastille dans_zone">Localisé</span>{% else %}<span class="pastille indetermine">À localiser</span>{% endif %}</td>

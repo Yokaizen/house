@@ -6,7 +6,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from app.models import LIEUX, STATUTS, ZONE_LIBELLES
+from app.models import JOURS_FORFAIT_DEFAUT, LIEUX, STATUTS, ZONE_LIBELLES
 from app.services.pointages import ALERTES, Synthese
 from app.services.temps import format_date, format_heure, libelle_mois
 
@@ -81,7 +81,7 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
         durees = durees_forfait or not s.forfait
         ligne = [u.matricule, u.nom, u.prenom, u.etablissement.nom if u.etablissement else "",
                  u.manager.nom_complet if u.manager else "", STATUTS.get(u.statut, ""),
-                 None if s.forfait else float(s.heures_contrat), (u.jours_forfait or 218) if s.forfait else None,
+                 None if s.forfait else float(s.heures_contrat), (u.jours_forfait or JOURS_FORFAIT_DEFAUT) if s.forfait else None,
                  s.jours_travailles, s.jours_badges if s.forfait else None, _h(s.duree) if durees else None,
                  None if s.forfait else _h(s.duree_attendue), None if s.forfait else _h(s.ecart),
                  s.nb_alertes_graves, c.get("manuel", 0), c.get("hors_zone", 0)]

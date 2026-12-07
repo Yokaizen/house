@@ -21,7 +21,7 @@ COLONNES = [
 ]
 OBLIGATOIRES = {"matricule", "nom", "prenom"}
 EXEMPLE = [
-    ["A0001", "Martin", "Julie", "julie.martin@proximy.net", "STAINS", "", "manager", "cadre_forfait", "", "218",
+    ["A0001", "Martin", "Julie", "julie.martin@proximy.net", "STAINS", "", "manager", "cadre_forfait", "", str(JOURS_FORFAIT_DEFAUT),
      "oui", "12", "rue de la Paix", "Bâtiment B", "93240", "Stains", ""],
     ["A0002", "Durand", "Karim", "karim.durand@proximy.net", "STAINS", "A0001", "salarie", "employe", "35", "",
      "oui", "4", "allée des Tilleuls", "", "93240", "Stains", ""],
@@ -69,10 +69,11 @@ def _oui(v: str) -> bool | None:
 
 
 _STATUTS_ACCEPTES = {
-    "employe": "employe",
+    "employe": "employe", "employee": "employe", "salarie": "employe",
     "agent_maitrise": "agent_maitrise", "agent_de_maitrise": "agent_maitrise",
     "cadre": "cadre", "cadre_hors_forfait": "cadre",
     "cadre_forfait": "cadre_forfait", "cadre_au_forfait_jours": "cadre_forfait", "cadre_au_forfait": "cadre_forfait",
+    "cadre_forfait_jours": "cadre_forfait", "cadre_au_forfait_jour": "cadre_forfait",
     "forfait_jours": "cadre_forfait", "forfait": "cadre_forfait",
 }
 
@@ -187,7 +188,8 @@ def _traiter_ligne(db: Session, ligne: dict, etablissements: dict, rapport: Rapp
     statut = _statut(ligne.get("statut", ""))
     jours_forfait = None
     if ligne.get("jours_forfait"):
-        if not ligne["jours_forfait"].isdigit() or not 1 <= int(ligne["jours_forfait"]) <= 366:
+        brut = ligne["jours_forfait"]
+        if not (brut.isascii() and brut.isdigit()) or not 1 <= int(ligne["jours_forfait"]) <= 366:
             raise ValueError("jours_forfait doit être un nombre de jours entre 1 et 366")
         jours_forfait = int(ligne["jours_forfait"])
     etab = None
@@ -234,8 +236,12 @@ def _traiter_ligne(db: Session, ligne: dict, etablissements: dict, rapport: Rapp
         u.heures_hebdo = HEURES_PAR_STATUT[u.statut]  # contrat prérempli selon le statut
     if u.forfait_jours:
         u.jours_forfait = jours_forfait or u.jours_forfait or JOURS_FORFAIT_DEFAUT
-    elif statut is not None:
-        u.jours_forfait = None
+    else:
+        if jours_forfait is not None:
+            rapport.avertissements.append(
+                f"Ligne {num} : jours_forfait ignoré pour {matricule}, qui n'est pas cadre au forfait jours.")
+        if statut is not None:
+            u.jours_forfait = None
     if (t := _oui(ligne.get("teletravail", ""))) is not None:
         u.teletravail_autorise = t
     for c in _CHAMPS_ADRESSE:

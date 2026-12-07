@@ -8,7 +8,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import JOURS_FORFAIT_DEFAUT, ROLES, STATUTS, Audit, Etablissement, Utilisateur
+from app.models import HEURES_PAR_STATUT, JOURS_FORFAIT_DEFAUT, ROLES, STATUTS, Audit, Etablissement, Utilisateur
 from app.security import (
     AccesRefuse,
     exiger_admin,
@@ -134,22 +134,29 @@ async def enregistrer_utilisateur(request: Request, u: Utilisateur = Depends(exi
             q = q.where(Utilisateur.id != cible.id)
         if db.scalar(q):
             erreurs.append(f"L'e-mail {email} est déjà utilisé.")
-    statut = form.get("statut") if form.get("statut") in STATUTS else "employe"
+    # Statut absent ou inconnu : on garde celui du compte (Employé pour un nouveau compte).
+    statut = form.get("statut") if form.get("statut") in STATUTS else (cible.statut if cible else "employe")
     forfait = statut == "cadre_forfait"
     jours_forfait = None
+    defaut = HEURES_PAR_STATUT.get(statut, Decimal("35"))
     try:
-        heures = Decimal((form.get("heures_hebdo") or "35").replace(",", "."))
+        heures = Decimal((form.get("heures_hebdo") or str(defaut)).replace(",", "."))
         if not 0 < heures <= 60:
             raise InvalidOperation
     except InvalidOperation:
         if not forfait:  # le contrat en heures est sans effet pour un forfait jours
             erreurs.append("Le contrat hebdomadaire doit être un nombre d'heures entre 0 et 60.")
-        heures = cible.heures_hebdo if cible else Decimal("35")
+        heures = cible.heures_hebdo if cible else defaut
+    # Changement de statut sans toucher au contrat (navigateur sans JavaScript) : le contrat
+    # suit le nouveau statut, sauf s'il avait été personnalisé (temps partiel).
+    if (cible and statut != cible.statut and statut in HEURES_PAR_STATUT
+            and heures == cible.heures_hebdo and heures in HEURES_PAR_STATUT.values()):
+        heures = HEURES_PAR_STATUT[statut]
     if forfait:
         brut = (form.get("jours_forfait") or "").strip()
         if not brut:
             jours_forfait = JOURS_FORFAIT_DEFAUT
-        elif brut.isdigit() and 1 <= int(brut) <= 366:
+        elif brut.isascii() and brut.isdigit() and 1 <= int(brut) <= 366:
             jours_forfait = int(brut)
         else:
             erreurs.append("Le nombre de jours du forfait doit être compris entre 1 et 366.")
