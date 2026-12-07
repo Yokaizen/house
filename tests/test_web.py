@@ -292,3 +292,37 @@ def test_manager_inactif_saisie_directe(client_de, db, donnees):
     hier = (date.today() - timedelta(days=1)).isoformat()
     a.post("/oubli", data={"csrf_token": a.csrf, "type": "entree", "jour": hier, "heure": "08:00", "motif": "Oubli"})
     assert db.query(Pointage).one().statut_validation == "valide"
+
+
+def test_limite_de_date_des_corrections_manager(client_de, db, donnees):
+    from app.services.temps import ajouter_mois
+    sal = donnees["sal"]
+    j = date.today()
+    a, m = ajouter_mois(j.year, j.month, -1)
+    debut_mois_prec = date(a, m, 1)
+    trop_vieux = (debut_mois_prec - timedelta(days=1)).isoformat()
+    chef = client_de("chef")
+    page = chef.get(f"/equipe/{sal.id}").text
+    assert f'min="{debut_mois_prec.isoformat()}"' in page
+    r = chef.post(f"/equipe/{sal.id}/ajout", data={"csrf_token": chef.csrf, "type": "entree", "jour": trop_vieux,
+                                                   "heure": "08:00", "motif": "Oubli"}, follow_redirects=False)
+    assert "erreur" in r.cookies.get("flash", "") and db.query(Pointage).count() == 0
+    r = chef.post(f"/equipe/{sal.id}/ajout", data={"csrf_token": chef.csrf, "type": "entree",
+                                                   "jour": debut_mois_prec.isoformat(), "heure": "08:00",
+                                                   "motif": "Oubli"}, follow_redirects=False)
+    p = db.query(Pointage).one()
+    # Déplacer ce badgeage avant la limite, ou supprimer un badgeage ancien : refusé.
+    chef.post(f"/pointages/{p.id}/modifier", data={"csrf_token": chef.csrf, "jour": trop_vieux, "heure": "08:00",
+                                                   "motif": "Erreur"})
+    db.expire_all()
+    from app.services.temps import vers_local
+    assert vers_local(db.get(Pointage, p.id).horodatage).date() == debut_mois_prec
+    # L'administrateur n'a pas de limite.
+    adm = client_de("admin")
+    r = adm.post(f"/equipe/{sal.id}/ajout", data={"csrf_token": adm.csrf, "type": "entree", "jour": "2026-01-15",
+                                                  "heure": "08:00", "motif": "Régularisation"}, follow_redirects=False)
+    assert "ok" in r.cookies.get("flash", "")
+    ancien = db.query(Pointage).filter(Pointage.id != p.id).one()
+    r = chef.post(f"/pointages/{ancien.id}/supprimer", data={"csrf_token": chef.csrf, "motif": "Doublon"},
+                  follow_redirects=False)
+    assert "erreur" in r.cookies.get("flash", "") and db.query(Pointage).count() == 2

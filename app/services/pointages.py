@@ -13,6 +13,7 @@ from app.services import parametres as P
 from app.services.audit import journaliser, instantane
 from app.services.geo import Lieu, evaluer_zone
 from app.services.temps import (
+    ajouter_mois,
     aujourd_hui,
     debut_jour_utc,
     format_date,
@@ -222,12 +223,29 @@ def saisie_manuelle(db: Session, u: Utilisateur, type_: str, jour: date, heure: 
     return p
 
 
+def date_min_correction(acteur: Utilisateur) -> date | None:
+    """Un manager corrige le mois en cours et le mois précédent ; RH et admins sans limite."""
+    if acteur.vue_globale:
+        return None
+    j = aujourd_hui()
+    annee, mois = ajouter_mois(j.year, j.month, -1)
+    return date(annee, mois, 1)
+
+
+def _controler_date_correction(acteur: Utilisateur, *jours: date) -> None:
+    limite = date_min_correction(acteur)
+    if limite and any(j < limite for j in jours):
+        raise ErreurMetier("Vous pouvez corriger uniquement les badgeages du mois en cours et du mois précédent "
+                           f"(depuis le {format_date(limite)}). Pour une date plus ancienne, contactez les RH.")
+
+
 def ajout_par_responsable(db: Session, acteur: Utilisateur, cible: Utilisateur, type_: str,
                           jour: date, heure: time, motif: str) -> Pointage:
     _controler_type(type_)
     motif = (motif or "").strip()
     if len(motif) < 3:
         raise ErreurMetier("Le motif est obligatoire.")
+    _controler_date_correction(acteur, jour)
     horodatage = local_vers_utc(jour, heure)
     if horodatage > maintenant_utc():
         raise ErreurMetier("Impossible de saisir un badgeage dans le futur.")
@@ -259,6 +277,7 @@ def modifier_pointage(db: Session, acteur: Utilisateur, p: Pointage, type_: str 
     motif = (motif or "").strip()
     if len(motif) < 3:
         raise ErreurMetier("Le motif de la correction est obligatoire.")
+    _controler_date_correction(acteur, vers_local(p.horodatage).date(), jour)
     horodatage = local_vers_utc(jour, heure)
     if horodatage > maintenant_utc():
         raise ErreurMetier("Impossible de placer un badgeage dans le futur.")
@@ -276,6 +295,7 @@ def supprimer_pointage(db: Session, acteur: Utilisateur, p: Pointage, motif: str
     motif = (motif or "").strip()
     if len(motif) < 3:
         raise ErreurMetier("Le motif de la suppression est obligatoire.")
+    _controler_date_correction(acteur, vers_local(p.horodatage).date())
     avant = instantane(p)
     avant["motif_suppression"] = motif[:1000]
     journaliser(db, acteur, "suppression_pointage", "pointage", p.id, avant, None)

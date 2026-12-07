@@ -14,6 +14,7 @@ from app.services.export import exporter_excel
 from app.services.pointages import (
     ErreurMetier,
     ajout_par_responsable,
+    date_min_correction,
     ids_equipe,
     journees_en_liste,
     modifier_pointage,
@@ -110,7 +111,8 @@ def detail(uid: int, request: Request, u: Utilisateur = Depends(utilisateur_conn
     s = syntheses(db, [cible], f["debut"], f["fin"])[0]
     return rendre(request, "equipe/detail.html", cible=cible, s=s, f=f, jours=journees_en_liste(s),
                   PERIODES=PERIODES, corriger=peut_corriger(db, u, cible), valider=peut_valider(db, u, cible),
-                  retour=request.url.query, aujourdhui=aujourd_hui().isoformat())
+                  retour=request.url.query, aujourdhui=aujourd_hui().isoformat(),
+                  date_min=limite.isoformat() if (limite := date_min_correction(u)) else "")
 
 
 def _pointage(db: Session, u: Utilisateur, pid: int, droit) -> Pointage:
