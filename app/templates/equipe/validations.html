@@ -2,7 +2,7 @@
 {% block titre %}Saisies à valider{% endblock %}
 {% block contenu %}
 <h1>Saisies manuelles à valider</h1>
-{% if not actif %}<p class="lecture">La validation des saisies manuelles n'est pas activée : les saisies sont prises en compte directement. Un administrateur peut l'activer dans les paramètres.</p>{% endif %}
+{% if not actif %}<p class="lecture">La validation des saisies manuelles des salariés n'est pas activée : leurs saisies sont prises en compte directement. Les saisies des managers, RH et administrateurs qui ont un manager passent toujours ici.</p>{% endif %}
 <div class="feuille defilant">
 <table>
   <thead><tr><th>Collaborateur</th><th>Badgeage déclaré</th><th>Saisi le</th><th>Motif</th><th>Décision</th></tr></thead>

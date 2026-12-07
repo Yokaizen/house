@@ -227,3 +227,46 @@ def test_oubli_incoherent_message_clair(client_de, db, donnees):
     r = c.post("/oubli", data={"csrf_token": c.csrf, "type": "sortie", "jour": j, "heure": "08:00", "motif": "Oubli"})
     assert r.status_code == 400 and "ne peut pas être avant l&#39;arrivée du même jour (9 h 00)" in r.text
     assert db.query(Pointage).count() == 1
+
+
+def test_encadrant_avec_manager_fait_valider_ses_corrections(client_de, db, donnees):
+    admin, chef = donnees["admin"], donnees["chef"]
+    admin.manager_id = chef.id
+    db.commit()
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    a = client_de("admin")
+    # Plus de correction directe de ses propres badgeages…
+    r = a.post(f"/equipe/{admin.id}/ajout", data={"csrf_token": a.csrf, "type": "entree", "jour": hier,
+                                                  "heure": "08:00", "motif": "Oubli"})
+    assert r.status_code == 403
+    assert "Corriger mes badgeages" not in a.get("/mes-badgeages").text
+    # … la saisie d'oubli part en validation chez son manager (même si le paramètre est désactivé).
+    a.post("/oubli", data={"csrf_token": a.csrf, "type": "entree", "jour": hier, "heure": "08:00", "motif": "Oubli"})
+    p = db.query(Pointage).one()
+    assert p.statut_validation == "en_attente"
+    assert a.post(f"/pointages/{p.id}/valider", data={"csrf_token": a.csrf, "decision": "valider"}).status_code == 403
+    assert "Oubli" not in a.get("/validations").text
+    c = client_de("chef")
+    assert "Oubli" in c.get("/validations").text
+    r = c.post(f"/pointages/{p.id}/valider", data={"csrf_token": c.csrf, "decision": "valider"},
+               follow_redirects=False)
+    assert r.status_code == 303
+    db.expire_all()
+    assert db.get(Pointage, p.id).statut_validation == "valide"
+    assert db.query(Audit).filter_by(action="validation_saisie", acteur_id=chef.id).count() == 1
+
+
+def test_encadrant_sans_manager_corrige_directement(client_de, db, donnees):
+    admin = donnees["admin"]
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    a = client_de("admin")
+    assert "Corriger mes badgeages" in a.get("/mes-badgeages").text
+    r = a.post(f"/equipe/{admin.id}/ajout", data={"csrf_token": a.csrf, "type": "entree", "jour": hier,
+                                                  "heure": "08:00", "motif": "Oubli"}, follow_redirects=False)
+    assert r.status_code == 303
+    p = db.query(Pointage).one()
+    assert p.statut_validation == "valide" and p.source == "correction"
+    assert db.query(Audit).filter_by(action="ajout_pointage", acteur_id=admin.id).count() == 1
+    # Sa saisie d'oubli est aussi prise en compte directement.
+    a.post("/oubli", data={"csrf_token": a.csrf, "type": "sortie", "jour": hier, "heure": "17:00", "motif": "Oubli"})
+    assert db.query(Pointage).filter_by(type="sortie").one().statut_validation == "valide"
