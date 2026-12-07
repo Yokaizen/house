@@ -54,13 +54,18 @@ def liste_utilisateurs(request: Request, q: str = "", etablissement: str = "", r
                   f={"q": q, "etablissement": etablissement, "role": role, "statut": statut})
 
 
+# Un RH gère les comptes salarié et manager. Les comptes RH et administrateur (dont le sien)
+# restent gérés par un administrateur : sinon un RH pourrait s'attribuer des droits, se donner
+# le télétravail ou se connecter à la place d'un autre RH après avoir réinitialisé son mot de passe.
+ROLES_GERES_PAR_RH = ("salarie", "manager")
+
+
 def _roles_attribuables(u: Utilisateur) -> tuple[str, ...]:
-    """Un RH ne peut pas donner le rôle administrateur (il se donnerait les droits réservés)."""
-    return ROLES if u.est_admin else tuple(r for r in ROLES if r != "admin")
+    return ROLES if u.est_admin else ROLES_GERES_PAR_RH
 
 
 def _controler_cible_rh(u: Utilisateur, cible: Utilisateur | None) -> None:
-    if cible is not None and cible.role == "admin" and not u.est_admin:
+    if cible is not None and not u.est_admin and cible.role not in ROLES_GERES_PAR_RH:
         raise AccesRefuse()
 
 
@@ -116,7 +121,7 @@ async def enregistrer_utilisateur(request: Request, u: Utilisateur = Depends(exi
     email = (_texte(form, "email") or "").lower() or None
     role = form.get("role") if form.get("role") in ROLES else "salarie"
     if role not in _roles_attribuables(u):
-        erreurs.append("Seul un administrateur peut donner le rôle administrateur.")
+        erreurs.append("Seul un administrateur peut donner le rôle RH ou administrateur.")
     if matricule:
         q = select(Utilisateur).where(Utilisateur.matricule == matricule)
         if cible:

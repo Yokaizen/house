@@ -374,3 +374,41 @@ def test_droits_du_profil_rh(client_de, db, donnees):
                 follow_redirects=False)
     assert "ok" in r.cookies.get("flash", "")
     assert db.query(Audit).filter_by(action="ajout_pointage", acteur_id=donnees["rh"].id).count() == 1
+
+
+def test_rh_ne_gere_ni_son_compte_ni_les_autres_rh(client_de, db, donnees):
+    rh_u, sal = donnees["rh"], donnees["sal"]
+    autre_rh = donnees["autre"]
+    autre_rh.role = "rh"
+    db.commit()
+    rh = client_de("rh")
+    for url in [f"/admin/utilisateurs/{rh_u.id}", f"/admin/utilisateurs/{autre_rh.id}"]:
+        assert rh.get(url).status_code == 403, url
+    assert rh.post(f"/admin/utilisateurs/{autre_rh.id}/reinitialiser", data={"csrf_token": rh.csrf}).status_code == 403
+    r = rh.post("/admin/utilisateurs/enregistrer", data={
+        "csrf_token": rh.csrf, "id": rh_u.id, "matricule": rh_u.matricule, "nom": rh_u.nom, "prenom": rh_u.prenom,
+        "role": "rh", "heures_hebdo": "35", "actif": "on", "teletravail_autorise": "on"})
+    assert r.status_code == 403
+    r = rh.post("/admin/utilisateurs/enregistrer", data={
+        "csrf_token": rh.csrf, "id": sal.id, "matricule": sal.matricule, "nom": sal.nom, "prenom": sal.prenom,
+        "role": "rh", "heures_hebdo": "35", "actif": "on"})
+    assert r.status_code == 400
+    db.expire_all()
+    assert db.get(Utilisateur, sal.id).role == "salarie"
+    assert rh.get("/admin/api/geocoder?adresse=x").status_code == 200
+    assert "Supprimer définitivement" not in rh.get(f"/admin/utilisateurs/{sal.id}").text
+
+
+def test_rh_valide_les_saisies(client_de, db, donnees):
+    from app.services import parametres as P
+    P.ecrire(db, "validation_manager", True)
+    db.commit()
+    s = client_de("sal")
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    s.post("/oubli", data={"csrf_token": s.csrf, "type": "entree", "jour": hier, "heure": "08:00", "motif": "Oubli"})
+    p = db.query(Pointage).one()
+    rh = client_de("rh")
+    assert "Oubli" in rh.get("/validations").text
+    rh.post(f"/pointages/{p.id}/valider", data={"csrf_token": rh.csrf, "decision": "valider"})
+    db.expire_all()
+    assert db.get(Pointage, p.id).statut_validation == "valide"
