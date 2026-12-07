@@ -488,8 +488,9 @@ def construire_journees(postes: list[Poste], regles: dict) -> dict[date, Journee
                     poste.alertes.append("en_attente")
         # Alertes de la journée : le repos précède la première arrivée, la durée et
         # l'amplitude se constatent en fin de journée.
-        premier, dernier = j.postes[0], j.postes[-1]
+        dernier = j.postes[-1]
         premier_debut = min((p.debut for p in j.postes if p.debut), default=None)
+        premier = next((p for p in j.postes if p.debut == premier_debut), j.postes[0])  # ligne de la 1re arrivée
         if fin_precedente and premier_debut and premier_debut > fin_precedente:
             j.repos_avant = premier_debut - fin_precedente
             if j.repos_avant < timedelta(hours=regles["alerte_repos_quotidien_h"]):

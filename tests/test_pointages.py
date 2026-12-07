@@ -183,3 +183,15 @@ def test_alertes_rattachees_a_la_ligne_concernee():
     assert matin.alertes == ["repos"]  # 7 h de repos avant la première arrivée
     assert apres_midi.alertes == ["hors_zone", "duree_jour", "amplitude"]  # départ hors zone, 14 h de travail
     assert set(journee.alertes) == {"repos", "hors_zone", "duree_jour", "amplitude"}
+
+
+def test_alerte_repos_sur_la_ligne_de_la_premiere_arrivee():
+    regles = {**{d.cle: d.defaut for d in P.DEFINITIONS}, "paires_max_par_jour": 2}
+    j = date(2026, 3, 3)
+    pts = [pt("entree", j - timedelta(days=1), 8), pt("sortie", j - timedelta(days=1), 22),
+           pt("sortie", j, 1), pt("entree", j, 6), pt("sortie", j, 12)]
+    postes = apparier(pts, DUREE_MAX, maintenant=datetime(2026, 3, 10, tzinfo=timezone.utc))
+    journee = construire_journees(postes, regles)[j]
+    depart_seul, matin = journee.postes
+    assert depart_seul.entree is None
+    assert "repos" not in depart_seul.alertes and "repos" in matin.alertes
