@@ -275,6 +275,7 @@ details.correction form {
   background: var(--paper); border: 1px solid var(--line); padding: 12px; border-radius: 12px; margin-top: 8px; min-width: 280px;
 }
 details.correction .champ { margin-bottom: 8px; }
+details.correction summary.ajout { color: var(--brand); font-weight: 700; }
 
 /* --- Onglets (administration) ----------------------------------------- */
 .onglets {

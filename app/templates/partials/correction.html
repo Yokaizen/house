@@ -14,12 +14,11 @@
   <form method="post" action="/pointages/{{ p.id }}/modifier">
     <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="retour" value="{{ retour }}">
     <div class="ligne-champs">
-      <div class="champ"><select name="type" aria-label="Type"><option value="entree" {{ 'selected' if p.type == 'entree' }}>Arrivée</option><option value="sortie" {{ 'selected' if p.type == 'sortie' }}>Départ</option></select></div>
       <div class="champ"><input type="date" name="jour" value="{{ p.horodatage|date_iso }}" required aria-label="Date"></div>
       <div class="champ"><input type="time" name="heure" value="{{ p.horodatage|heure_saisie }}" required aria-label="Heure"></div>
     </div>
     <div class="champ"><input type="text" name="motif" placeholder="Motif de la correction (obligatoire)" required minlength="3"></div>
-    <button class="bouton petit">Corriger le badgeage</button>
+    <button class="bouton petit">Corriger l'heure {{ "de l'arrivée" if p.type == 'entree' else 'du départ' }}</button>
   </form>
   <form method="post" action="/pointages/{{ p.id }}/supprimer" onsubmit="return confirm('Supprimer ce badgeage ? La suppression est définitive ; elle reste tracée dans le journal d\'audit.')">
     <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="retour" value="{{ retour }}">

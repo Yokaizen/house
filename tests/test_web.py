@@ -4,6 +4,7 @@ from openpyxl import load_workbook
 from io import BytesIO
 
 from app.models import Audit, Pointage, Utilisateur
+from app.services.temps import format_heure
 from tests.conftest import SITE
 
 
@@ -174,3 +175,46 @@ def test_purge_compte_sorti(db, donnees):
     purger(db)
     assert db.get(Utilisateur, autre.id) is None
     assert db.query(Pointage).count() == 0
+
+
+def test_ajout_du_depart_oublie_conserve_l_arrivee(client_de, db, donnees):
+    """Anomalie 12 : le manager ajoute le départ oublié ; l'arrivée du jour doit rester."""
+    sal = donnees["sal"]
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    s = client_de("sal")
+    s.post("/oubli", data={"csrf_token": s.csrf, "type": "entree", "jour": hier, "heure": "08:00",
+                           "motif": "Oubli"})
+    chef = client_de("chef")
+    page = chef.get(f"/equipe/{sal.id}?periode=perso&debut={hier}&fin={hier}").text
+    assert "Ajouter le départ" in page
+    r = chef.post(f"/equipe/{sal.id}/ajout", data={"csrf_token": chef.csrf, "type": "sortie", "jour": hier,
+                                                   "heure": "17:00", "motif": "Départ oublié"},
+                  follow_redirects=False)
+    assert r.status_code == 303
+    types = sorted(p.type for p in db.query(Pointage).filter_by(utilisateur_id=sal.id))
+    assert types == ["entree", "sortie"]
+    page = chef.get(f"/equipe/{sal.id}?periode=perso&debut={hier}&fin={hier}").text
+    assert "8 h 00" in page and "17 h 00" in page and "9 h 00" in page
+    assert "Ajouter le départ" not in page
+
+
+def test_correction_ne_change_pas_le_type(client_de, db, donnees):
+    """Anomalie 12 : « corriger » l'arrivée en départ la faisait disparaître ; c'est désormais refusé."""
+    sal = donnees["sal"]
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    chef = client_de("chef")
+    chef.post(f"/equipe/{sal.id}/ajout", data={"csrf_token": chef.csrf, "type": "entree", "jour": hier,
+                                               "heure": "08:00", "motif": "Arrivée oubliée"})
+    p = db.query(Pointage).one()
+    r = chef.post(f"/pointages/{p.id}/modifier", data={"csrf_token": chef.csrf, "type": "sortie", "jour": hier,
+                                                        "heure": "17:00", "motif": "Ajout du départ"},
+                  follow_redirects=False)
+    assert r.status_code == 303 and "erreur" in r.cookies.get("flash", "")
+    db.expire_all()
+    assert db.get(Pointage, p.id).type == "entree"
+    # Sans type, la correction de l'heure fonctionne.
+    r = chef.post(f"/pointages/{p.id}/modifier", data={"csrf_token": chef.csrf, "jour": hier, "heure": "08:30",
+                                                        "motif": "Heure exacte"}, follow_redirects=False)
+    db.expire_all()
+    assert db.get(Pointage, p.id).type == "entree"
+    assert format_heure(db.get(Pointage, p.id).horodatage) == "08:30"

@@ -141,7 +141,7 @@ def ajout(uid: int, type: str = Form(...), jour: date = Form(...), heure: time =
 
 
 @router.post("/pointages/{pid}/modifier", dependencies=[Depends(verifier_csrf)])
-def modifier(pid: int, type: str = Form(...), jour: date = Form(...), heure: time = Form(...),
+def modifier(pid: int, type: str = Form(""), jour: date = Form(...), heure: time = Form(...),
              motif: str = Form(""), retour: str = Form(""), u: Utilisateur = Depends(utilisateur_connecte),
              db: Session = Depends(get_db)):
     p = _pointage(db, u, pid, peut_corriger)

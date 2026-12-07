@@ -21,7 +21,8 @@
         <td class="num">{{ poste.duree|duree if poste.duree else '–' }}</td>
         <td>{% if loop.first %}{{ alertes(j.alertes) }}{% if 'repos' in j.alertes %}<div class="discret">Repos précédent : {{ j.repos_avant|duree }}</div>{% endif %}{% endif %}</td>
         {% if corriger or valider %}
-        <td>{% for p in poste.pointages %}{% include "partials/correction.html" %}{% endfor %}</td>
+        <td>{% for p in poste.pointages %}{% include "partials/correction.html" %}{% endfor %}
+          {% if corriger and not poste.en_cours and not (poste.entree and poste.sortie) %}{% include "partials/ajout_manquant.html" %}{% endif %}</td>
         {% endif %}
       </tr>
       {% endfor %}
