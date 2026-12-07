@@ -295,9 +295,9 @@ def test_manager_inactif_saisie_directe(client_de, db, donnees):
 
 
 def test_limite_de_date_des_corrections_manager(client_de, db, donnees):
-    from app.services.temps import ajouter_mois
+    from app.services.temps import ajouter_mois, aujourd_hui
     sal = donnees["sal"]
-    j = date.today()
+    j = aujourd_hui()
     a, m = ajouter_mois(j.year, j.month, -1)
     debut_mois_prec = date(a, m, 1)
     trop_vieux = (debut_mois_prec - timedelta(days=1)).isoformat()
@@ -310,6 +310,7 @@ def test_limite_de_date_des_corrections_manager(client_de, db, donnees):
     r = chef.post(f"/equipe/{sal.id}/ajout", data={"csrf_token": chef.csrf, "type": "entree",
                                                    "jour": debut_mois_prec.isoformat(), "heure": "08:00",
                                                    "motif": "Oubli"}, follow_redirects=False)
+    assert "ok" in r.cookies.get("flash", "")
     p = db.query(Pointage).one()
     # Déplacer ce badgeage avant la limite, ou supprimer un badgeage ancien : refusé.
     chef.post(f"/pointages/{p.id}/modifier", data={"csrf_token": chef.csrf, "jour": trop_vieux, "heure": "08:00",
@@ -319,7 +320,7 @@ def test_limite_de_date_des_corrections_manager(client_de, db, donnees):
     assert vers_local(db.get(Pointage, p.id).horodatage).date() == debut_mois_prec
     # L'administrateur n'a pas de limite.
     adm = client_de("admin")
-    r = adm.post(f"/equipe/{sal.id}/ajout", data={"csrf_token": adm.csrf, "type": "entree", "jour": "2026-01-15",
+    r = adm.post(f"/equipe/{sal.id}/ajout", data={"csrf_token": adm.csrf, "type": "entree", "jour": (debut_mois_prec - timedelta(days=40)).isoformat(),
                                                   "heure": "08:00", "motif": "Régularisation"}, follow_redirects=False)
     assert "ok" in r.cookies.get("flash", "")
     ancien = db.query(Pointage).filter(Pointage.id != p.id).one()

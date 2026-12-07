@@ -10,7 +10,7 @@
       <button class="bouton petit secondaire" name="decision" value="refuser">Refuser</button></div>
   </form>
   {% endif %}
-  {% if corriger %}
+  {% if corriger and (not date_min or (p.horodatage|date_iso) >= date_min) %}
   <form method="post" action="/pointages/{{ p.id }}/modifier">
     <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="retour" value="{{ retour }}">
     <div class="ligne-champs">
