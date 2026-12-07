@@ -375,6 +375,8 @@ ALERTES = {
     "en_attente": "Saisie à valider",
     "duree_semaine": "Durée hebdomadaire élevée",
 }
+# Libellés des compteurs du suivi global (nombre de jours concernés).
+COMPTEURS = {"hors_zone": "Jours avec hors zone"}
 # Alertes signalant un point de vigilance (les autres sont informatives).
 ALERTES_GRAVES = {"sortie_manquante", "entree_manquante", "duree_jour", "amplitude", "repos", "hors_zone",
                   "duree_semaine"}

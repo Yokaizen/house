@@ -66,8 +66,8 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
     ws = wb.active
     ws.title = "Synthèse"
     _entete_feuille(ws, "Badgeages : synthèse", debut, fin)
-    entetes = ["Matricule", "Nom", "Prénom", "Établissement", "Manager", "Contrat hebdo (h)", "Jours travaillés",
-               "Durée badgée", "Durée théorique", "Écart", "Alertes", "Saisies manuelles", "Hors zone"]
+    entetes = ["Matricule", "Nom", "Prénom", "Établissement", "Manager", "Contrat hebdo (h)", "Jours complets",
+               "Durée badgée", "Durée théorique", "Écart", "Alertes", "Saisies manuelles", "Jours avec hors zone"]
     multi_mois = len(mois) > 1
     if multi_mois:
         entetes += [libelle_mois(a, m).capitalize() for a, m in mois]
@@ -116,6 +116,8 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
     wl["A1"] = "Légende"
     wl["A1"].font = _titre
     lignes_legende = [
+        ("Jours complets", "Jours comportant une arrivée et un départ."),
+        ("Jours avec hors zone", "Nombre de jours comportant au moins un badgeage hors zone."),
         ("Badge", "Badgeage réalisé en temps réel depuis l'application."),
         ("Saisie manuelle", "Déclaré a posteriori par le salarié (« J'ai oublié de badger »), avec motif."),
         ("Correction", "Ajouté ou modifié par un manager, un RH ou un administrateur (tracé dans le journal d'audit)."),
