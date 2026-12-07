@@ -117,7 +117,7 @@ def badger(
         horodatage=maintenant_utc(),
         source="badge",
         zone_statut=statut,
-        lieu=type_du_lieu(latitude, longitude, lieux) if statut == "dans_zone" else None,
+        lieu=type_du_lieu(latitude, longitude, precision_m, lieux) if statut == "dans_zone" else None,
         appareil=appareil,
         precision_m=round(precision_m) if precision_m is not None and latitude is not None else None,
         statut_validation="valide",

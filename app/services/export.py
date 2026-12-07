@@ -124,7 +124,8 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
         ("Correction", "Ajouté ou modifié par un manager, un RH ou un administrateur (tracé dans le journal d'audit)."),
         ("Dans la zone", "Badgeage réalisé dans le périmètre d'un lieu autorisé (site ou domicile)."),
         ("Site / Domicile", "Lieu d'un badgeage dans la zone : un établissement (Site) ou le domicile déclaré "
-                            "(Domicile, télétravail)."),
+                            "(Domicile, télétravail). Vide pour un badgeage hors zone, sans position, saisi "
+                            "à la main ou fait avant la mise à jour qui a ajouté cette mention."),
         ("Hors zone", "Badgeage réalisé en dehors de tout lieu autorisé."),
         ("Indéterminé", "Position trop imprécise pour conclure (fréquent sur ordinateur)."),
         ("Position refusée", "Le navigateur n'a pas transmis de position."),

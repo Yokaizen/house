@@ -91,6 +91,9 @@ def _badgeages(db: Session, u: dict[str, Utilisateur]) -> None:
     hier = aujourd_hui() - timedelta(days=1)
     debut = hier - timedelta(days=41)
     ouvres = [debut + timedelta(days=i) for i in range(42) if (debut + timedelta(days=i)).weekday() < 5]
+    # Journée mixte de Lucas : un jour ordinaire (ni vendredi, ni oubli, ni départ hors zone).
+    n_mixte = next(n for n in range(9, len(ouvres))
+                   if ouvres[n].weekday() != 4 and n != 21 and n % 11 != 3)
     for n, j in enumerate(ouvres):
         # Lucas : journée, un oubli saisi a posteriori, quelques départs hors zone, du télétravail
         # le vendredi et une journée mixte (arrivée à l'agence, départ depuis le domicile).
@@ -102,7 +105,7 @@ def _badgeages(db: Session, u: dict[str, Utilisateur]) -> None:
         elif n % 11 == 3:
             ajout("S001", "sortie", j, 16, 30 + n % 20, zone_statut="hors_zone")
         else:
-            ajout("S001", "sortie", j, 16, 30 + n % 20, lieu="domicile" if n == 9 else lieu)
+            ajout("S001", "sortie", j, 16, 30 + n % 20, lieu="domicile" if n == n_mixte else lieu)
         # Chloé : un badgeage avec position refusée.
         ajout("S004", "entree", j, 7, 55, zone_statut="indisponible" if n == 7 else "dans_zone",
               precision_m=None if n == 7 else 20)

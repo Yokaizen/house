@@ -6,7 +6,7 @@ Application web de badgeage des arrivées et départs des salariés, avec contr�
 
 **Salarié** (smartphone ou ordinateur)
 - Bouton unique « Badger mon arrivée » / « Badger mon départ », heure enregistrée côté serveur.
-- Contrôle de zone : le serveur vérifie si la position est dans le rayon d'un lieu autorisé (tous les établissements et le domicile déclaré). Seul le résultat est stocké : *Dans la zone*, *Hors zone*, *Indéterminé* (position trop imprécise) ou *Position refusée*. Le badgeage n'est jamais bloqué.
+- Contrôle de zone : le serveur vérifie si la position est dans le rayon d'un lieu autorisé (tous les établissements et le domicile déclaré). Seul le résultat est stocké : *Dans la zone*, *Hors zone*, *Indéterminé* (position trop imprécise) ou *Position refusée*. Pour un badgeage dans la zone, le type de lieu est aussi noté : *Site* (un établissement) ou *Domicile* (télétravail) ; les badgeages antérieurs à cet ajout n'ont pas cette mention. Le badgeage n'est jamais bloqué.
 - Le type d'appareil (smartphone ou PC) et la précision annoncée sont conservés : un badgeage depuis un PC est repérable (mention « · PC ») et soumis à un seuil de précision distinct.
 - « J'ai oublié de badger » : saisie manuelle avec motif obligatoire, limitée à N jours en arrière, marquée visiblement (pastille « Saisie manuelle », heure soulignée en pointillé).
 - Historique mensuel : totaux par jour et par semaine, comparaison au contrat, alertes.

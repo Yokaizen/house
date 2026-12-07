@@ -55,6 +55,14 @@ def test_badger_sans_position_et_sans_csrf(client_de, db, donnees):
     assert r.json()["zone"] == "indisponible" and r.json()["lieu"] is None
 
 
+def test_badgeage_hors_zone_sans_mention_de_lieu(client_de, db, donnees):
+    c = client_de("sal")
+    r = c.post("/api/badger", json={"type": "entree", "latitude": 45.0, "longitude": 5.0, "precision": 10},
+               headers={"X-CSRF-Token": c.csrf})
+    assert r.json()["zone"] == "hors_zone" and r.json()["lieu"] is None
+    assert db.query(Pointage).one().lieu is None
+
+
 def test_oubli(client_de, db, donnees):
     c = client_de("sal")
     hier = (date.today() - timedelta(days=1)).isoformat()

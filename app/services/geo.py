@@ -60,9 +60,20 @@ def evaluer_zone(
     return "dans_zone" if plus_proche <= precision else "hors_zone"
 
 
-def type_du_lieu(latitude: float, longitude: float, lieux: list[Lieu]) -> str | None:
-    """Type (site ou domicile) du lieu autorisé le plus proche, pour un badgeage dans la zone.
-    Si un site et le domicile se chevauchent, le plus proche l'emporte."""
+def type_du_lieu(latitude: float, longitude: float, precision_m: float | None, lieux: list[Lieu]) -> str | None:
+    """Type (site ou domicile) du lieu où se trouve la personne, pour un badgeage dans la zone.
+
+    Parmi les lieux dont la zone contient la position (même règle que evaluer_zone :
+    distance - rayon <= précision), on retient celui dont le centre est le plus proche.
+    Ainsi, si un domicile se trouve dans la zone d'une agence, une personne à son domicile
+    est bien notée « Domicile », même si la zone de l'agence est plus grande.
+    Si aucun lieu ne contient la position (ne devrait pas arriver), le lieu le plus proche
+    de sa zone l'emporte. Sans lieu, renvoie None."""
     if not lieux:
         return None
-    return min(lieux, key=lambda l: distance_m(latitude, longitude, l.latitude, l.longitude) - l.rayon_m).type
+    precision = max(float(precision_m or 0), 0.0)
+    distances = [(distance_m(latitude, longitude, l.latitude, l.longitude), l) for l in lieux]
+    dedans = [(d, l) for d, l in distances if d - l.rayon_m <= precision]
+    if dedans:
+        return min(dedans, key=lambda x: x[0])[1].type
+    return min(distances, key=lambda x: x[0] - x[1].rayon_m)[1].type
