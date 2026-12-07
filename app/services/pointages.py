@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import Etablissement, Pointage, Utilisateur
 from app.services import parametres as P
 from app.services.audit import journaliser, instantane
-from app.services.geo import Lieu, evaluer_zone
+from app.services.geo import Lieu, evaluer_zone, type_du_lieu
 from app.services.temps import (
     ajouter_mois,
     aujourd_hui,
@@ -44,7 +44,8 @@ def lieux_autorises(db: Session, u: Utilisateur, regles: dict | None = None) -> 
         if e.localise:
             lieux.append(Lieu(e.latitude, e.longitude, e.rayon_m or regles["rayon_defaut_m"]))
     if u.teletravail_autorise and u.domicile_localise:
-        lieux.append(Lieu(u.domicile_lat, u.domicile_lon, u.domicile_rayon_m or regles["rayon_defaut_m"]))
+        lieux.append(Lieu(u.domicile_lat, u.domicile_lon, u.domicile_rayon_m or regles["rayon_defaut_m"],
+                          "domicile"))
     return lieux
 
 
@@ -108,13 +109,15 @@ def badger(
         raise ErreurMetier("L'état de votre badgeage a changé entre-temps. Rechargez la page.")
 
     seuil = regles["precision_max_mobile_m"] if appareil == "mobile" else regles["precision_max_ordinateur_m"]
-    statut = evaluer_zone(latitude, longitude, precision_m, lieux_autorises(db, u, regles), seuil)
+    lieux = lieux_autorises(db, u, regles)
+    statut = evaluer_zone(latitude, longitude, precision_m, lieux, seuil)
     p = Pointage(
         utilisateur_id=u.id,
         type=type_attendu,
         horodatage=maintenant_utc(),
         source="badge",
         zone_statut=statut,
+        lieu=type_du_lieu(latitude, longitude, lieux) if statut == "dans_zone" else None,
         appareil=appareil,
         precision_m=round(precision_m) if precision_m is not None and latitude is not None else None,
         statut_validation="valide",

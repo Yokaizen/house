@@ -33,6 +33,8 @@ def test_cas_de_demonstration_presents(monkeypatch, db):
     assert s["S001"].compte_alertes().get("hors_zone") and s["S001"].compte_alertes().get("manuel")
     assert s["S003"].compte_alertes().get("sortie_manquante") and s["S003"].compte_alertes().get("duree_jour")
     assert s["S004"].compte_alertes().get("indisponible")
+    lieux = {p.lieu for p in db.query(Pointage).filter_by(utilisateur_id=u["S001"].id)}
+    assert {"site", "domicile"} <= lieux
     assert s["S002"].compte_alertes().get("indetermine")
     # Aucun badgeage aujourd'hui : chacun peut badger pendant le test.
     assert all(p.horodatage.date() < aujourd_hui() for p in db.query(Pointage) if p.type == "entree")

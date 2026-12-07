@@ -82,6 +82,7 @@ def _badgeages(db: Session, u: dict[str, Utilisateur]) -> None:
     """Six semaines de badgeages jusqu'à hier, avec les cas particuliers à montrer."""
     def ajout(mat, type_, jour: date, h, mi=0, **kw):
         kw.setdefault("zone_statut", "dans_zone")
+        kw.setdefault("lieu", "site" if kw["zone_statut"] == "dans_zone" else None)
         kw.setdefault("appareil", "mobile")
         kw.setdefault("precision_m", 12)
         db.add(Pointage(utilisateur_id=u[mat].id, type=type_, horodatage=local_vers_utc(jour, time(h, mi)),
@@ -91,13 +92,17 @@ def _badgeages(db: Session, u: dict[str, Utilisateur]) -> None:
     debut = hier - timedelta(days=41)
     ouvres = [debut + timedelta(days=i) for i in range(42) if (debut + timedelta(days=i)).weekday() < 5]
     for n, j in enumerate(ouvres):
-        # Lucas : journée, un oubli saisi a posteriori et quelques départs hors zone.
-        ajout("S001", "entree", j, 8, (n * 7) % 20)
+        # Lucas : journée, un oubli saisi a posteriori, quelques départs hors zone, du télétravail
+        # le vendredi et une journée mixte (arrivée à l'agence, départ depuis le domicile).
+        lieu = "domicile" if j.weekday() == 4 else "site"
+        ajout("S001", "entree", j, 8, (n * 7) % 20, lieu=lieu)
         if n == 21:
             ajout("S001", "sortie", j, 17, 5, source="manuel", zone_statut="non_applicable", appareil=None,
                   precision_m=None, motif="Téléphone déchargé")
+        elif n % 11 == 3:
+            ajout("S001", "sortie", j, 16, 30 + n % 20, zone_statut="hors_zone")
         else:
-            ajout("S001", "sortie", j, 16, 30 + n % 20, zone_statut="hors_zone" if n % 11 == 3 else "dans_zone")
+            ajout("S001", "sortie", j, 16, 30 + n % 20, lieu="domicile" if n == 9 else lieu)
         # Chloé : un badgeage avec position refusée.
         ajout("S004", "entree", j, 7, 55, zone_statut="indisponible" if n == 7 else "dans_zone",
               precision_m=None if n == 7 else 20)

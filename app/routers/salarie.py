@@ -58,7 +58,7 @@ def api_badger(
     except ErreurMetier as e:
         return JSONResponse({"erreur": str(e)}, status_code=409)
     # La position reçue n'est ni stockée ni renvoyée : seul le résultat l'est.
-    return {"type": p.type, "heure": format_heure_fr(p.horodatage), "zone": p.zone_statut}
+    return {"type": p.type, "heure": format_heure_fr(p.horodatage), "zone": p.zone_statut, "lieu": p.lieu}
 
 
 @router.get("/mes-badgeages")

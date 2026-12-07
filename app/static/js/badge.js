@@ -11,6 +11,11 @@
     indisponible: "Position non transmise. Le badgeage est enregistré avec la mention « position refusée »."
   };
 
+  var LIEUX = {
+    site: "Vous êtes sur un site autorisé (badgeage « Site »).",
+    domicile: "Vous êtes à votre domicile (badgeage « Domicile », télétravail)."
+  };
+
   function horloge() {
     var d = new Date();
     var h = document.getElementById("horloge");
@@ -74,7 +79,7 @@
       titre.textContent = libelle + " à " + res.data.heure + ".";
       var detail = document.createElement("div");
       detail.className = "discret";
-      detail.textContent = ZONES[res.data.zone] || "";
+      detail.textContent = (res.data.zone === "dans_zone" && LIEUX[res.data.lieu]) || ZONES[res.data.zone] || "";
       statut.appendChild(titre);
       statut.appendChild(detail);
       bouton.hidden = true;

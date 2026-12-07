@@ -6,7 +6,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from app.models import ZONE_LIBELLES
+from app.models import LIEUX, ZONE_LIBELLES
 from app.services.pointages import ALERTES, Synthese
 from app.services.temps import format_date, format_heure, libelle_mois
 
@@ -102,14 +102,15 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
                 detail.append([
                     u.matricule, u.nom, u.prenom, j.jour, format_heure(poste.debut), format_heure(poste.fin),
                     _h(poste.duree),
-                    _origine(e), ZONE_LIBELLES.get(e.zone_statut, "") if e else "",
-                    _origine(so), ZONE_LIBELLES.get(so.zone_statut, "") if so else "",
+                    _origine(e), ZONE_LIBELLES.get(e.zone_statut, "") if e else "", _lieu(e),
+                    _origine(so), ZONE_LIBELLES.get(so.zone_statut, "") if so else "", _lieu(so),
                     "; ".join(x.motif for x in poste.pointages if x.motif) or "",
                     ", ".join(ALERTES[a] for a in j.alertes),
                 ])
     _tableau(wd, 4, ["Matricule", "Nom", "Prénom", "Jour", "Arrivée", "Départ", "Durée", "Origine arrivée",
-                     "Zone arrivée", "Origine départ", "Zone départ", "Motif", "Alertes de la journée"],
-             detail, {4: "DD/MM/YYYY", 7: _FORMAT_H}, [12, 18, 16, 12, 9, 9, 10, 16, 16, 16, 16, 30, 40])
+                     "Zone arrivée", "Lieu arrivée", "Origine départ", "Zone départ", "Lieu départ", "Motif",
+                     "Alertes de la journée"],
+             detail, {4: "DD/MM/YYYY", 7: _FORMAT_H}, [12, 18, 16, 12, 9, 9, 10, 16, 16, 11, 16, 16, 11, 30, 40])
 
     # --- Légende ------------------------------------------------------------
     wl = wb.create_sheet("Légende")
@@ -122,6 +123,8 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
         ("Saisie manuelle", "Déclaré a posteriori par le salarié (« J'ai oublié de badger »), avec motif."),
         ("Correction", "Ajouté ou modifié par un manager, un RH ou un administrateur (tracé dans le journal d'audit)."),
         ("Dans la zone", "Badgeage réalisé dans le périmètre d'un lieu autorisé (site ou domicile)."),
+        ("Site / Domicile", "Lieu d'un badgeage dans la zone : un établissement (Site) ou le domicile déclaré "
+                            "(Domicile, télétravail)."),
         ("Hors zone", "Badgeage réalisé en dehors de tout lieu autorisé."),
         ("Indéterminé", "Position trop imprécise pour conclure (fréquent sur ordinateur)."),
         ("Position refusée", "Le navigateur n'a pas transmis de position."),
@@ -138,6 +141,10 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
     wb.save(flux)
     flux.seek(0)
     return flux
+
+
+def _lieu(p) -> str:
+    return LIEUX.get(p.lieu, "") if p is not None and p.lieu else ""
 
 
 def _origine(p) -> str:

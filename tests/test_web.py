@@ -26,15 +26,23 @@ def test_badger_ne_stocke_pas_la_position(client_de, db, donnees):
     assert r.status_code == 200, r.text
     assert r.json()["zone"] == "dans_zone"
     assert "latitude" not in r.json()
+    assert r.json()["lieu"] == "site"
     p = db.query(Pointage).one()
-    assert p.zone_statut == "dans_zone" and p.appareil == "mobile" and p.precision_m == 12
+    assert p.zone_statut == "dans_zone" and p.appareil == "mobile" and p.precision_m == 12 and p.lieu == "site"
     colonnes = {c.key for c in Pointage.__table__.columns}
     assert not colonnes & {"latitude", "longitude", "lat", "lon"}
 
-    # Le départ depuis le domicile est aussi dans la zone.
+    # Le départ depuis le domicile est aussi dans la zone, avec la mention « Domicile » (journée mixte).
     r = c.post("/api/badger", json={"type": "sortie", "latitude": 48.80, "longitude": 2.20, "precision": 30},
                headers={"X-CSRF-Token": c.csrf, "User-Agent": "Mozilla/5.0 (Windows NT 10.0)"})
-    assert r.json()["zone"] == "dans_zone"
+    assert r.json()["zone"] == "dans_zone" and r.json()["lieu"] == "domicile"
+    page = c.get("/mes-badgeages").text
+    assert "Dans la zone · Site" in page and "Dans la zone · Domicile" in page
+    export = client_de("chef").get("/equipe/export.xlsx?periode=semaine")
+    detail = load_workbook(BytesIO(export.content))["Détail"]
+    entetes = [x.value for x in detail[4]]
+    ligne = {entetes[i]: x.value for i, x in enumerate(detail[5])}
+    assert ligne["Lieu arrivée"] == "Site" and ligne["Lieu départ"] == "Domicile"
     # Journée terminée (une seule paire par défaut).
     r = c.post("/api/badger", json={"type": "entree"}, headers={"X-CSRF-Token": c.csrf})
     assert r.status_code == 409
@@ -44,7 +52,7 @@ def test_badger_sans_position_et_sans_csrf(client_de, db, donnees):
     c = client_de("autre")
     assert c.post("/api/badger", json={"type": "entree"}).status_code == 403
     r = c.post("/api/badger", json={"type": "entree"}, headers={"X-CSRF-Token": c.csrf})
-    assert r.json()["zone"] == "indisponible"
+    assert r.json()["zone"] == "indisponible" and r.json()["lieu"] is None
 
 
 def test_oubli(client_de, db, donnees):

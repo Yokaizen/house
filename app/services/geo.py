@@ -15,6 +15,7 @@ class Lieu:
     latitude: float
     longitude: float
     rayon_m: int
+    type: str = "site"  # site (établissement) ou domicile (télétravail)
 
 
 def distance_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -57,3 +58,11 @@ def evaluer_zone(
         # si le cercle d'incertitude ne touche aucun lieu autorisé.
         return "hors_zone" if plus_proche > precision else "indetermine"
     return "dans_zone" if plus_proche <= precision else "hors_zone"
+
+
+def type_du_lieu(latitude: float, longitude: float, lieux: list[Lieu]) -> str | None:
+    """Type (site ou domicile) du lieu autorisé le plus proche, pour un badgeage dans la zone.
+    Si un site et le domicile se chevauchent, le plus proche l'emporte."""
+    if not lieux:
+        return None
+    return min(lieux, key=lambda l: distance_m(latitude, longitude, l.latitude, l.longitude) - l.rayon_m).type

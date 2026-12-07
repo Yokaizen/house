@@ -44,6 +44,8 @@ ZONE_LIBELLES = {
     "non_applicable": "Sans contrôle",
 }
 APPAREILS = ("mobile", "ordinateur")
+# Type de lieu d'un badgeage dans la zone (jamais la position elle-même).
+LIEUX = {"site": "Site", "domicile": "Domicile"}
 VALIDATIONS = ("valide", "en_attente", "refuse")
 
 
@@ -154,6 +156,7 @@ class Pointage(Base):
 
     # Contrôle de périmètre : résultat uniquement.
     zone_statut: Mapped[str] = mapped_column(String(20), default="non_applicable")
+    lieu: Mapped[str | None] = mapped_column(String(10))  # site | domicile, seulement si dans la zone
     appareil: Mapped[str | None] = mapped_column(String(15))
     precision_m: Mapped[int | None] = mapped_column(Integer)
 
