@@ -27,6 +27,8 @@
   <a class="lien-oubli" href="/oubli">J'ai oublié de badger mon arrivée ou mon départ</a>
 </div>
 
+{# Bloc mis à jour par badge.js juste après un badgeage, sans recharger la page. #}
+<div id="aujourdhui">
 {% if journee and journee.postes %}
 <div class="feuille">
   <h2>Aujourd'hui</h2>
@@ -36,10 +38,11 @@
   {% endfor %}
 </div>
 {% endif %}
+</div>
 
 <p class="discret" style="text-align:center">Votre position sert uniquement à vérifier que vous êtes sur un lieu de travail autorisé. Elle n'est pas enregistrée. <a href="/confidentialite">En savoir plus</a></p>
 {% endblock %}
 {% block scripts %}
 <script>window.CSRF = {{ csrf|tojson }}; window.FUSEAU = {{ fuseau|tojson }};</script>
-<script src="/static/js/badge.js?v=4"></script>
+<script src="/static/js/badge.js?v=5"></script>
 {% endblock %}

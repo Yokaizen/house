@@ -34,6 +34,21 @@
     return (/Mobi|Android|iPhone|iPad/i.test(ua) || ipad) ? "mobile" : "ordinateur";
   }
 
+  // Relit le bloc « Aujourd'hui » depuis le serveur pour afficher tout de suite
+  // l'heure badgée ; en cas d'échec, la page est rechargée.
+  function rafraichirAujourdhui() {
+    var bloc = document.getElementById("aujourdhui");
+    if (!bloc || !window.fetch || !window.DOMParser) { window.location.reload(); return; }
+    fetch("/", { credentials: "same-origin", headers: { "Accept": "text/html" } })
+      .then(function (r) { if (!r.ok) { throw new Error(); } return r.text(); })
+      .then(function (html) {
+        var neuf = new DOMParser().parseFromString(html, "text/html").getElementById("aujourdhui");
+        if (!neuf) { throw new Error(); }
+        bloc.innerHTML = neuf.innerHTML;
+      })
+      .catch(function () { window.location.reload(); });
+  }
+
   function envoyer(position) {
     var corps = { type: bouton.dataset.type, appareil: appareil() };
     if (position) {
@@ -62,6 +77,7 @@
       statut.appendChild(titre);
       statut.appendChild(detail);
       bouton.hidden = true;
+      rafraichirAujourdhui();
       setTimeout(function () { window.location.reload(); }, 4000);
     }).catch(function (e) {
       statut.textContent = e.message || "Connexion au serveur impossible. Réessayez.";
