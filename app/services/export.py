@@ -116,7 +116,7 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
     wl["A1"] = "Légende"
     wl["A1"].font = _titre
     lignes_legende = [
-        ("Jours complets", "Jours comportant une arrivée et un départ."),
+        ("Jours complets", "Jours comportant au moins une arrivée et son départ."),
         ("Jours avec hors zone", "Nombre de jours comportant au moins un badgeage hors zone."),
         ("Badge", "Badgeage réalisé en temps réel depuis l'application."),
         ("Saisie manuelle", "Déclaré a posteriori par le salarié (« J'ai oublié de badger »), avec motif."),

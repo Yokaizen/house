@@ -34,7 +34,7 @@
   <table>
     <thead><tr>
       <th>Collaborateur</th>{% if moi.vue_globale %}<th class="masque-mobile">Établissement</th>{% endif %}
-      <th class="num" title="Jours avec une arrivée et un départ">Jours complets</th><th class="num">Badgé</th><th class="num">Théorique</th><th class="num">Écart</th>
+      <th class="num" title="Jours avec au moins une arrivée et son départ">Jours complets</th><th class="num">Badgé</th><th class="num">Théorique</th><th class="num">Écart</th>
       {% for a, m in mois %}<th class="num">{{ MOIS_COURTS[m - 1] }} {{ a }}</th>{% endfor %}
       <th>Vigilance</th><th class="num">Manuels</th>
     </tr></thead>
