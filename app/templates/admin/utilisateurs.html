@@ -23,7 +23,7 @@
   {% for x in utilisateurs %}
   <tr>
     <td>{{ x.matricule }}</td>
-    <td class="nom"><a href="/admin/utilisateurs/{{ x.id }}"><strong>{{ x.nom }} {{ x.prenom }}</strong></a>{% if not x.actif %} <span class="pastille">Inactif</span>{% endif %}</td>
+    <td class="nom">{% if moi.est_admin or x.role != 'admin' %}<a href="/admin/utilisateurs/{{ x.id }}"><strong>{{ x.nom }} {{ x.prenom }}</strong></a>{% else %}<strong>{{ x.nom }} {{ x.prenom }}</strong>{% endif %}{% if not x.actif %} <span class="pastille">Inactif</span>{% endif %}</td>
     <td>{{ ROLE_LIBELLES[x.role] }}</td>
     <td>{{ x.etablissement.nom if x.etablissement else '–' }}</td>
     <td>{{ x.manager.nom_complet if x.manager else '–' }}</td>

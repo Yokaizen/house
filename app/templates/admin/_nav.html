@@ -1,5 +1,7 @@
 <nav class="onglets" aria-label="Administration">
-  {% for url, lib in [('/admin/utilisateurs', 'Utilisateurs'), ('/admin/import', 'Import CSV'), ('/admin/etablissements', 'Établissements'), ('/admin/parametres', 'Paramètres'), ('/admin/audit', "Journal d'audit")] %}
+  {% set onglets = [('/admin/utilisateurs', 'Utilisateurs'), ('/admin/import', 'Import CSV')] %}
+  {% if moi.est_admin %}{% set onglets = onglets + [('/admin/etablissements', 'Établissements'), ('/admin/parametres', 'Paramètres'), ('/admin/audit', "Journal d'audit")] %}{% endif %}
+  {% for url, lib in onglets %}
   <a href="{{ url }}" {{ 'aria-current="page"'|safe if request.url.path.startswith(url) }}>{{ lib }}</a>
   {% endfor %}
 </nav>

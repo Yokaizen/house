@@ -70,7 +70,7 @@ def test_droits_de_visibilite(client_de, donnees):
     assert client_de("autre").get("/equipe").status_code == 403
     rh = client_de("rh")
     assert rh.get(f"/equipe/{autre.id}").status_code == 200
-    assert "Corriger" not in rh.get(f"/equipe/{autre.id}?periode=mois").text
+    assert "Ajouter un badgeage" in rh.get(f"/equipe/{autre.id}?periode=mois").text
 
 
 def test_correction_par_manager_tracee(client_de, db, donnees):
@@ -327,3 +327,50 @@ def test_limite_de_date_des_corrections_manager(client_de, db, donnees):
     r = chef.post(f"/pointages/{ancien.id}/supprimer", data={"csrf_token": chef.csrf, "motif": "Doublon"},
                   follow_redirects=False)
     assert "erreur" in r.cookies.get("flash", "") and db.query(Pointage).count() == 2
+
+
+def test_droits_du_profil_rh(client_de, db, donnees):
+    rh, sal, admin = client_de("rh"), donnees["sal"], donnees["admin"]
+    # Fiches salariés et import : oui. Paramètres, établissements, journal, suppression : non.
+    for url in ["/admin/utilisateurs", "/admin/utilisateurs/nouveau", f"/admin/utilisateurs/{sal.id}",
+                "/admin/import", "/admin/import/modele.csv"]:
+        assert rh.get(url).status_code == 200, url
+    for url in ["/admin/parametres", "/admin/etablissements", f"/admin/etablissements/{donnees['etab'].id}",
+                "/admin/audit", f"/admin/utilisateurs/{admin.id}"]:
+        assert rh.get(url).status_code == 403, url
+    assert rh.post(f"/admin/utilisateurs/{sal.id}/supprimer",
+                   data={"csrf_token": rh.csrf, "confirmation": sal.matricule}).status_code == 403
+    page = rh.get("/admin/utilisateurs").text
+    assert "Paramètres" not in page and "Import CSV" in page
+
+    # Modification d'une fiche (télétravail, adresse), tracée.
+    r = rh.post("/admin/utilisateurs/enregistrer", data={
+        "csrf_token": rh.csrf, "id": sal.id, "matricule": sal.matricule, "nom": sal.nom, "prenom": sal.prenom,
+        "role": "salarie", "heures_hebdo": "35", "actif": "on", "ville": "Stains", "manager_id": donnees["chef"].id},
+        follow_redirects=False)
+    assert r.status_code == 303
+    db.expire_all()
+    assert db.get(Utilisateur, sal.id).teletravail_autorise is False and db.get(Utilisateur, sal.id).ville == "Stains"
+    assert db.query(Audit).filter_by(action="modification_utilisateur", acteur_id=donnees["rh"].id).count() == 1
+
+    # Pas de rôle administrateur, ni par la fiche, ni par l'import.
+    r = rh.post("/admin/utilisateurs/enregistrer", data={
+        "csrf_token": rh.csrf, "matricule": "N002", "nom": "Neuf", "prenom": "Noé", "role": "admin",
+        "heures_hebdo": "35", "actif": "on"})
+    assert r.status_code == 400 and db.query(Utilisateur).filter_by(matricule="N002").count() == 0
+    r = rh.post("/admin/import", data={"csrf_token": rh.csrf}, files={"fichier": (
+        "u.csv", b"matricule;nom;prenom;role\nN003;Neuf;Lou;admin\nADMIN;Admin;Pirate;salarie\nN004;Neuf;Max;salarie\n",
+        "text/csv")})
+    assert r.status_code == 200
+    assert db.query(Utilisateur).filter_by(matricule="N003").count() == 0
+    db.expire_all()
+    assert db.get(Utilisateur, admin.id).role == "admin"
+    assert db.query(Utilisateur).filter_by(matricule="N004").count() == 1
+
+    # Correction des badgeages de tous, sans limite de date, tracée.
+    autre = donnees["autre"]
+    r = rh.post(f"/equipe/{autre.id}/ajout", data={"csrf_token": rh.csrf, "type": "entree", "jour": "2026-01-15",
+                                                   "heure": "08:00", "motif": "Régularisation paie"},
+                follow_redirects=False)
+    assert "ok" in r.cookies.get("flash", "")
+    assert db.query(Audit).filter_by(action="ajout_pointage", acteur_id=donnees["rh"].id).count() == 1

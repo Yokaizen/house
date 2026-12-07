@@ -18,8 +18,11 @@ Application web de badgeage des arrivées et départs des salariés, avec contr�
 - Correction, ajout et suppression de badgeages avec motif obligatoire, tracés dans le journal d'audit.
 - Validation des saisies manuelles : prête, désactivée par défaut (paramètre).
 
-**RH (lecture seule) et administrateur**
+**RH (gestionnaires de paie) et administrateur**
 - Vue globale filtrable par établissement, manager et nom, avec export Excel (synthèse, détail, légende).
+- Correction des badgeages de tous les salariés, sans limite de date, tracée dans le journal d'audit.
+- RH : fiches salariés (création, modification, domicile, télétravail, mot de passe) et import CSV, sans pouvoir donner le rôle administrateur.
+- Administrateur seulement : établissements, paramètres, journal d'audit, suppression définitive d'un compte.
 - Administration : utilisateurs (création, rattachement à un manager, réinitialisation du mot de passe, désactivation, suppression), **import CSV**, établissements avec carte et rayon, paramètres métier, journal d'audit.
 
 **Tâches automatiques** (conteneur `worker`)

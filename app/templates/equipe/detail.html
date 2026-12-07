@@ -8,7 +8,7 @@
     <p class="sur-titre">{{ cible.matricule }}{% if cible.etablissement %} · {{ cible.etablissement.nom }}{% endif %}{% if cible.manager %} · manager : {{ cible.manager.nom_complet }}{% endif %}</p>
     <h1>{{ cible.prenom }} {{ cible.nom }}{% if not cible.actif %} <span class="pastille">Inactif</span>{% endif %}</h1>
   </div>
-  {% if moi.est_admin %}<a class="bouton secondaire petit" href="/admin/utilisateurs/{{ cible.id }}">Fiche utilisateur</a>{% endif %}
+  {% if moi.est_admin or (moi.vue_globale and cible.role != 'admin') %}<a class="bouton secondaire petit" href="/admin/utilisateurs/{{ cible.id }}">Fiche utilisateur</a>{% endif %}
 </div>
 
 <form class="feuille filtres" method="get">

@@ -28,7 +28,7 @@
       {% if menu_equipe %}
       <a href="/equipe" {{ 'aria-current="page"'|safe if chemin.startswith('/equipe') or chemin.startswith('/validations') }}>{{ 'Suivi global' if moi.vue_globale else 'Mon équipe' }}</a>
       {% endif %}
-      {% if moi.est_admin %}
+      {% if moi.vue_globale %}
       <a href="/admin/utilisateurs" {{ 'aria-current="page"'|safe if chemin.startswith('/admin') }}>Administration</a>
       {% endif %}
       <a href="/mot-de-passe" title="Changer mon mot de passe" {{ 'aria-current="page"'|safe if chemin == '/mot-de-passe' }}>{{ moi.prenom }}</a>
