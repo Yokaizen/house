@@ -27,7 +27,8 @@
   <a class="lien-oubli" href="/oubli">J'ai oublié de badger mon arrivée ou mon départ</a>
 </div>
 
-{# Bloc mis à jour par badge.js juste après un badgeage, sans recharger la page. #}
+{# Bloc mis à jour par badge.js juste après un badgeage, sans attendre le rechargement complet
+   de la page (qui suit 4 s plus tard pour mettre à jour le bouton). #}
 <div id="aujourdhui">
 {% if journee and journee.postes %}
 <div class="feuille">

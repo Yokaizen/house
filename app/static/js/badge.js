@@ -34,11 +34,12 @@
     return (/Mobi|Android|iPhone|iPad/i.test(ua) || ipad) ? "mobile" : "ordinateur";
   }
 
-  // Relit le bloc « Aujourd'hui » depuis le serveur pour afficher tout de suite
-  // l'heure badgée ; en cas d'échec, la page est rechargée.
+  // Relit le bloc « Aujourd'hui » depuis le serveur pour afficher tout de suite l'heure
+  // badgée. En cas d'échec, on ne fait rien : le rechargement prévu 4 s plus tard suffit,
+  // et la confirmation du badgeage reste affichée d'ici là.
   function rafraichirAujourdhui() {
     var bloc = document.getElementById("aujourdhui");
-    if (!bloc || !window.fetch || !window.DOMParser) { window.location.reload(); return; }
+    if (!bloc || !window.fetch || !window.DOMParser) { return; }
     fetch("/", { credentials: "same-origin", headers: { "Accept": "text/html" } })
       .then(function (r) { if (!r.ok) { throw new Error(); } return r.text(); })
       .then(function (html) {
@@ -46,7 +47,7 @@
         if (!neuf) { throw new Error(); }
         bloc.innerHTML = neuf.innerHTML;
       })
-      .catch(function () { window.location.reload(); });
+      .catch(function () { /* le rechargement à 4 s prendra le relais */ });
   }
 
   function envoyer(position) {
