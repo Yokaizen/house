@@ -189,6 +189,8 @@ def modifier_pointage(db: Session, acteur: Utilisateur, p: Pointage, type_: str 
                       heure: time, motif: str) -> None:
     """Corrige la date ou l'heure d'un badgeage. Le type (arrivée ou départ) ne change jamais :
     transformer une arrivée en départ faisait disparaître l'arrivée du jour (anomalie 12)."""
+    if type_:
+        _controler_type(type_)
     if type_ and type_ != p.type:
         manque = "le départ" if type_ == "sortie" else "l'arrivée"
         raise ErreurMetier(

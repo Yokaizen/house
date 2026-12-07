@@ -12,6 +12,6 @@
     </div>
     <div class="champ"><input type="text" name="motif" placeholder="Motif (obligatoire)" required minlength="3"></div>
     <button class="bouton petit">{{ 'Ajouter le départ' if type_manquant == 'sortie' else "Ajouter l'arrivée" }}</button>
-    <p class="discret">{{ "L'arrivée" if type_manquant == 'sortie' else 'Le départ' }} de {{ present.horodatage|heure }} est conservé{{ 'e' if type_manquant == 'sortie' }}.</p>
+    <p class="discret">{{ "L'arrivée" if type_manquant == 'sortie' else 'Le départ' }} de {{ present.horodatage|heure }} est conservé{{ 'e' if type_manquant == 'sortie' }}.{% if type_manquant == 'sortie' %} Pour un départ après minuit (poste de nuit), choisissez la date du lendemain.{% else %} Pour une arrivée la veille au soir (poste de nuit), choisissez la date de la veille.{% endif %}</p>
   </form>
 </details>
