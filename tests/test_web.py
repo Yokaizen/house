@@ -438,6 +438,11 @@ def test_bloc_aujourdhui_toujours_present(client_de, donnees):
     assert "Arrivée :" in bloc and "Aujourd" in bloc
 
 
-def test_mes_badgeages_affiche_les_semaines_vides(client_de, donnees):
+def test_mes_badgeages_affiche_les_semaines_vides(client_de, donnees, db):
+    from datetime import datetime, timezone
+    donnees["sal"].cree_le = datetime(2026, 9, 1, tzinfo=timezone.utc)
+    db.commit()
     page = client_de("sal").get("/mes-badgeages?mois=2026-11").text
-    assert page.count('class="semaine"') == 6 and "Semaine 46" in page and "0 h 00" in page
+    assert page.count('class="semaine"') == 6
+    ligne = page.split("Semaine 46</td>")[1].split("</tr>")[0]
+    assert "0 h 00" in ligne and "Contrat 35 h 00" in ligne

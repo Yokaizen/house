@@ -560,10 +560,19 @@ class Synthese:
         return sum(n for a, n in self.compte_alertes().items() if a in ALERTES_GRAVES)
 
     def semaines(self) -> list[dict]:
-        """Toutes les semaines de la période jusqu'à aujourd'hui, y compris celles sans badgeage (0 h)."""
+        """Toutes les semaines de la période jusqu'à aujourd'hui, y compris celles sans badgeage (0 h).
+
+        Les semaines vides ne sont ajoutées que pendant la présence du salarié dans l'outil :
+        à partir de la création du compte et jusqu'à sa date de sortie. Les semaines où il y a
+        des badgeages sont toujours affichées."""
         seuil = timedelta(hours=self.regles["alerte_duree_semaine_h"])
         par_semaine: dict[tuple[int, int], list[Journee]] = defaultdict(list)
+        u = self.utilisateur
         jour, fin = self.debut, min(self.fin, aujourd_hui())
+        if u.cree_le:
+            jour = max(jour, vers_local(u.cree_le).date())
+        if u.date_sortie:
+            fin = min(fin, u.date_sortie)
         while jour <= fin:
             par_semaine[jour.isocalendar()[:2]]
             jour += timedelta(days=7 - jour.weekday())
