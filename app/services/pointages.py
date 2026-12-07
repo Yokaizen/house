@@ -176,11 +176,15 @@ def _controler_coherence(db: Session, cible: Utilisateur, type_: str, horodatage
             "En cas d'erreur sur un badgeage existant, demandez une correction.")
 
 
-def _a_valider(u: Utilisateur, regles: dict) -> bool:
-    """Un manager, un RH ou un admin qui a un manager fait toujours valider ses saisies par lui ;
+def a_un_manager_actif(u: Utilisateur) -> bool:
+    return u.manager is not None and u.manager.actif
+
+
+def saisie_a_valider(u: Utilisateur, regles: dict) -> bool:
+    """Un manager, un RH ou un admin qui a un manager (actif) fait toujours valider ses saisies par lui ;
     sans manager, il corrige directement. Pour les salariés, le paramètre décide."""
     if u.encadrant:
-        return u.manager_id is not None
+        return a_un_manager_actif(u)
     return regles["validation_manager"]
 
 
@@ -208,7 +212,7 @@ def saisie_manuelle(db: Session, u: Utilisateur, type_: str, jour: date, heure: 
         source="manuel",
         zone_statut="non_applicable",
         motif=motif[:1000],
-        statut_validation="en_attente" if _a_valider(u, regles) else "valide",
+        statut_validation="en_attente" if saisie_a_valider(u, regles) else "valide",
         cree_par_id=u.id,
     )
     db.add(p)
@@ -316,8 +320,11 @@ def peut_voir(db: Session, acteur: Utilisateur, cible: Utilisateur) -> bool:
 
 def peut_corriger(db: Session, acteur: Utilisateur, cible: Utilisateur) -> bool:
     if acteur.id == cible.id:
-        # Ses propres badgeages : seulement sans manager pour valider (sinon, demande à son manager).
-        return acteur.encadrant and acteur.manager_id is None
+        # Ses propres badgeages : seulement sans manager pour valider (sinon, demande à son manager),
+        # et pour un manager, si les managers ont le droit de corriger.
+        if not acteur.encadrant or a_un_manager_actif(acteur):
+            return False
+        return acteur.role != "manager" or P.lire(db, "manager_peut_corriger")
     if acteur.est_admin:
         return True
     return P.lire(db, "manager_peut_corriger") and cible.id in ids_equipe(db, acteur)

@@ -270,3 +270,25 @@ def test_encadrant_sans_manager_corrige_directement(client_de, db, donnees):
     # Sa saisie d'oubli est aussi prise en compte directement.
     a.post("/oubli", data={"csrf_token": a.csrf, "type": "sortie", "jour": hier, "heure": "17:00", "motif": "Oubli"})
     assert db.query(Pointage).filter_by(type="sortie").one().statut_validation == "valide"
+
+
+def test_manager_sans_manager_et_correction_desactivee(client_de, db, donnees):
+    from app.services import parametres as P
+    chef = donnees["chef"]
+    P.ecrire(db, "manager_peut_corriger", False)
+    db.commit()
+    c = client_de("chef")
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    r = c.post(f"/equipe/{chef.id}/ajout", data={"csrf_token": c.csrf, "type": "entree", "jour": hier,
+                                                 "heure": "08:00", "motif": "Oubli"})
+    assert r.status_code == 403
+
+
+def test_manager_inactif_saisie_directe(client_de, db, donnees):
+    admin, chef = donnees["admin"], donnees["chef"]
+    admin.manager_id, chef.actif = chef.id, False
+    db.commit()
+    a = client_de("admin")
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    a.post("/oubli", data={"csrf_token": a.csrf, "type": "entree", "jour": hier, "heure": "08:00", "motif": "Oubli"})
+    assert db.query(Pointage).one().statut_validation == "valide"

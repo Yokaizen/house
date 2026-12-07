@@ -24,7 +24,7 @@ Application web de badgeage des arrivées et départs des salariés, avec contr�
 
 **Tâches automatiques** (conteneur `worker`)
 - Désactivation des comptes à la date de sortie, purge des comptes sortis et des badgeages anciens (durées paramétrables).
-- Relance par e-mail en cas de départ non badgé ; rappel quotidien des saisies à valider (si activé). Sans serveur SMTP, les e-mails sont seulement journalisés.
+- Relance par e-mail en cas de départ non badgé ; rappel quotidien des saisies à valider. Sans serveur SMTP, les e-mails sont seulement journalisés.
 
 ## Architecture
 

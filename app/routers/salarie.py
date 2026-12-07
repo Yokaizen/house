@@ -17,6 +17,7 @@ from app.services.pointages import (
     journees_en_liste,
     lieux_autorises,
     peut_corriger,
+    saisie_a_valider,
     saisie_manuelle,
     syntheses,
 )
@@ -79,7 +80,7 @@ def mes_badgeages(request: Request, mois: str | None = None, u: Utilisateur = De
 
 
 def _validation(db: Session, u: Utilisateur) -> bool:
-    return u.manager_id is not None if u.encadrant else P.lire(db, "validation_manager")
+    return saisie_a_valider(u, P.tous(db))
 
 
 @router.get("/oubli")

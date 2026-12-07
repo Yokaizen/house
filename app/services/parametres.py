@@ -49,7 +49,8 @@ DEFINITIONS: list[Definition] = [
     Definition("saisie_manuelle_jours_max", "Saisie manuelle : nombre de jours en arrière autorisés", int, 7,
                "", "Saisie manuelle", 0, 60),
     Definition("validation_manager", "Les saisies manuelles doivent être validées par le manager", bool, False,
-               "Si activé, les saisies manuelles sont « en attente » jusqu'à validation.", "Saisie manuelle"),
+               "Si activé, les saisies manuelles des salariés sont « en attente » jusqu'à validation. Celles des managers, "
+               "RH et administrateurs qui ont un manager sont toujours validées par lui.", "Saisie manuelle"),
 
     # Managers
     Definition("perimetre_manager_niveaux", "Visibilité des managers (niveaux hiérarchiques)", int, 1,
