@@ -151,3 +151,22 @@ def test_saisie_refusee_par_manager_ne_compte_pas(db, donnees):
     p.statut_validation = "refuse"
     db.commit()
     saisie_manuelle(db, sal, "entree", j, time(9), "Oubli")
+
+
+def test_coherence_des_ajouts_et_corrections_du_manager(db, donnees):
+    from app.services.pointages import ajout_par_responsable, modifier_pointage
+    chef, sal, j = donnees["chef"], donnees["sal"], aujourd_hui() - timedelta(days=2)
+    arrivee = ajout_par_responsable(db, chef, sal, "entree", j, time(9), "Oubli")
+    with pytest.raises(ErreurMetier, match="existe déjà"):
+        ajout_par_responsable(db, chef, sal, "entree", j, time(9), "Oubli")
+    depart = ajout_par_responsable(db, chef, sal, "sortie", j, time(17), "Oubli")
+    # Corriger le départ avant l'arrivée : refusé ; corriger l'heure de l'arrivée : accepté.
+    with pytest.raises(ErreurMetier, match="ne peut pas être avant"):
+        modifier_pointage(db, chef, depart, None, j, time(8), "Erreur")
+    modifier_pointage(db, chef, arrivee, None, j, time(9, 30), "Heure exacte")
+    # Avec deux arrivées par jour, un badgeage au milieu d'un poste complet est refusé.
+    P.ecrire(db, "paires_max_par_jour", 2)
+    db.commit()
+    with pytest.raises(ErreurMetier, match="au milieu d'un poste"):
+        ajout_par_responsable(db, chef, sal, "entree", j, time(12), "Pause")
+    ajout_par_responsable(db, chef, sal, "entree", j, time(18), "Retour")

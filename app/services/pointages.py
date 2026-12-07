@@ -133,7 +133,8 @@ def _controler_type(type_: str) -> None:
         raise ErreurMetier("Type de badgeage invalide.")
 
 
-def _controler_coherence(db: Session, cible: Utilisateur, type_: str, horodatage: datetime, regles: dict) -> None:
+def _controler_coherence(db: Session, cible: Utilisateur, type_: str, horodatage: datetime, regles: dict,
+                         exclure: Pointage | None = None) -> None:
     """Refuse un badgeage ajouté à la main qui rendrait la journée incohérente :
     doublon exact, départ avant l'arrivée du même jour, journée déjà complète
     (même limite d'arrivées par jour que le bouton de badgeage)."""
@@ -144,11 +145,17 @@ def _controler_coherence(db: Session, cible: Utilisateur, type_: str, horodatage
                                Pointage.horodatage >= debut_jour_utc(jour - timedelta(days=2)),
                                Pointage.horodatage < debut_jour_utc(jour + timedelta(days=3)))
     ).all()
+    existants = [p for p in existants if p is not exclure]  # badgeage en cours de correction
     libelle = "arrivée" if type_ == "entree" else "départ"
     minute = vers_local(horodatage).replace(second=0, microsecond=0)
     for p in existants:
         if p.type == type_ and vers_local(p.horodatage).replace(second=0, microsecond=0) == minute:
             raise ErreurMetier(f"Ce badgeage existe déjà : {libelle} le {format_date(jour)} à {format_heure_fr(horodatage)}.")
+
+    for x in apparier(existants, duree_max, maintenant=horodatage + duree_max + timedelta(seconds=1)):
+        if x.debut and x.fin and x.debut < horodatage < x.fin:
+            raise ErreurMetier(f"Ce badgeage tombe au milieu d'un poste déjà complet ({format_heure_fr(x.debut)} – "
+                               f"{format_heure_fr(x.fin)}). Corrigez plutôt l'arrivée ou le départ existant.")
 
     candidat = Pointage(type=type_, horodatage=horodatage, statut_validation="valide", source="manuel")
     postes = apparier([*existants, candidat], duree_max, maintenant=horodatage + duree_max + timedelta(seconds=1))
@@ -243,6 +250,7 @@ def modifier_pointage(db: Session, acteur: Utilisateur, p: Pointage, type_: str 
     horodatage = local_vers_utc(jour, heure)
     if horodatage > maintenant_utc():
         raise ErreurMetier("Impossible de placer un badgeage dans le futur.")
+    _controler_coherence(db, p.utilisateur, p.type, horodatage, P.tous(db), exclure=p)
     avant = instantane(p)
     p.horodatage = horodatage
     p.modifie_par_id = acteur.id
