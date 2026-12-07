@@ -170,3 +170,16 @@ def test_coherence_des_ajouts_et_corrections_du_manager(db, donnees):
     with pytest.raises(ErreurMetier, match="au milieu d'un poste"):
         ajout_par_responsable(db, chef, sal, "entree", j, time(12), "Pause")
     ajout_par_responsable(db, chef, sal, "entree", j, time(18), "Retour")
+
+
+def test_alertes_rattachees_a_la_ligne_concernee():
+    regles = {**{d.cle: d.defaut for d in P.DEFINITIONS}, "paires_max_par_jour": 2}
+    j = date(2026, 3, 3)
+    veille = [pt("entree", j - timedelta(days=1), 8), pt("sortie", j - timedelta(days=1), 23)]
+    jour = [pt("entree", j, 6), pt("sortie", j, 12), pt("entree", j, 13), pt("sortie", j, 21, zone="hors_zone")]
+    postes = apparier(veille + jour, DUREE_MAX, maintenant=datetime(2026, 3, 10, tzinfo=timezone.utc))
+    journee = construire_journees(postes, regles)[j]
+    matin, apres_midi = journee.postes
+    assert matin.alertes == ["repos"]  # 7 h de repos avant la première arrivée
+    assert apres_midi.alertes == ["hors_zone", "duree_jour", "amplitude"]  # départ hors zone, 14 h de travail
+    assert set(journee.alertes) == {"repos", "hors_zone", "duree_jour", "amplitude"}
