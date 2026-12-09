@@ -1,6 +1,7 @@
 """Import des utilisateurs par fichier CSV (création ou mise à jour par matricule)."""
 import csv
 import io
+import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -8,22 +9,22 @@ from decimal import Decimal, InvalidOperation
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.models import ROLES, Etablissement, Utilisateur
+from app.models import HEURES_PAR_STATUT, JOURS_FORFAIT_DEFAUT, ROLES, Etablissement, Utilisateur
 from app.security import hacher, mdp_temporaire
 from app.services.audit import instantane, journaliser
 from app.services.geocodage import adresse_texte, geocoder
 from app.services.temps import aujourd_hui
 
 COLONNES = [
-    "matricule", "nom", "prenom", "email", "etablissement", "matricule_manager", "role", "heures_hebdo",
-    "teletravail", "adresse_numero", "adresse_voie", "adresse_complement", "code_postal", "ville", "date_sortie",
+    "matricule", "nom", "prenom", "email", "etablissement", "matricule_manager", "role", "statut", "heures_hebdo",
+    "jours_forfait", "teletravail", "adresse_numero", "adresse_voie", "adresse_complement", "code_postal", "ville", "date_sortie",
 ]
 OBLIGATOIRES = {"matricule", "nom", "prenom"}
 EXEMPLE = [
-    ["A0001", "Martin", "Julie", "julie.martin@proximy.net", "STAINS", "", "manager", "35", "oui",
-     "12", "rue de la Paix", "Bâtiment B", "93240", "Stains", ""],
-    ["A0002", "Durand", "Karim", "karim.durand@proximy.net", "STAINS", "A0001", "salarie", "35", "oui",
-     "4", "allée des Tilleuls", "", "93240", "Stains", ""],
+    ["A0001", "Martin", "Julie", "julie.martin@proximy.net", "STAINS", "", "manager", "cadre_forfait", "", str(JOURS_FORFAIT_DEFAUT),
+     "oui", "12", "rue de la Paix", "Bâtiment B", "93240", "Stains", ""],
+    ["A0002", "Durand", "Karim", "karim.durand@proximy.net", "STAINS", "A0001", "salarie", "employe", "35", "",
+     "oui", "4", "allée des Tilleuls", "", "93240", "Stains", ""],
 ]
 _CHAMPS_ADRESSE = ("adresse_numero", "adresse_voie", "adresse_complement", "code_postal", "ville")
 
@@ -65,6 +66,27 @@ def _oui(v: str) -> bool | None:
     if v in ("non", "n", "0", "false", "faux", "no"):
         return False
     return None
+
+
+_STATUTS_ACCEPTES = {
+    "employe": "employe", "employee": "employe", "salarie": "employe",
+    "agent_maitrise": "agent_maitrise", "agent_de_maitrise": "agent_maitrise",
+    "cadre": "cadre", "cadre_hors_forfait": "cadre",
+    "cadre_forfait": "cadre_forfait", "cadre_au_forfait_jours": "cadre_forfait", "cadre_au_forfait": "cadre_forfait",
+    "cadre_forfait_jours": "cadre_forfait", "cadre_au_forfait_jour": "cadre_forfait",
+    "forfait_jours": "cadre_forfait", "forfait": "cadre_forfait",
+}
+
+
+def _statut(v: str) -> str | None:
+    """« Agent de maîtrise », « cadre au forfait jours »… → code interne ; None si vide."""
+    if not v.strip():
+        return None
+    sans_accents = unicodedata.normalize("NFKD", v).encode("ascii", "ignore").decode()
+    cle = "_".join(sans_accents.lower().replace("-", " ").replace("'", " ").split())
+    if cle not in _STATUTS_ACCEPTES:
+        raise ValueError(f"statut « {v} » inconnu (employe, agent_maitrise, cadre, cadre_forfait)")
+    return _STATUTS_ACCEPTES[cle]
 
 
 def _date(v: str) -> date | None:
@@ -163,6 +185,13 @@ def _traiter_ligne(db: Session, ligne: dict, etablissements: dict, rapport: Rapp
             raise ValueError(f"heures_hebdo « {ligne['heures_hebdo']} » invalide") from None
         if not 0 < heures <= 60:
             raise ValueError("heures_hebdo doit être compris entre 0 et 60")
+    statut = _statut(ligne.get("statut", ""))
+    jours_forfait = None
+    if ligne.get("jours_forfait"):
+        brut = ligne["jours_forfait"]
+        if not (brut.isascii() and brut.isdigit()) or not 1 <= int(ligne["jours_forfait"]) <= 366:
+            raise ValueError("jours_forfait doit être un nombre de jours entre 1 et 366")
+        jours_forfait = int(ligne["jours_forfait"])
     etab = None
     if ligne.get("etablissement"):
         etab = etablissements.get(ligne["etablissement"].lower())
@@ -196,8 +225,23 @@ def _traiter_ligne(db: Session, ligne: dict, etablissements: dict, rapport: Rapp
         u.email = email
     if etab is not None or "etablissement" in ligne:
         u.etablissement_id = etab.id if etab else None
+    if nouveau and statut is None:
+        statut = "employe"
+    statut_change = statut is not None and statut != u.statut
+    if statut is not None:
+        u.statut = statut
     if heures is not None:
         u.heures_hebdo = heures
+    elif (statut_change or nouveau) and u.statut in HEURES_PAR_STATUT:
+        u.heures_hebdo = HEURES_PAR_STATUT[u.statut]  # contrat prérempli selon le statut
+    if u.forfait_jours:
+        u.jours_forfait = jours_forfait or u.jours_forfait or JOURS_FORFAIT_DEFAUT
+    else:
+        if jours_forfait is not None:
+            rapport.avertissements.append(
+                f"Ligne {num} : jours_forfait ignoré pour {matricule}, qui n'est pas cadre au forfait jours.")
+        if statut is not None:
+            u.jours_forfait = None
     if (t := _oui(ligne.get("teletravail", ""))) is not None:
         u.teletravail_autorise = t
     for c in _CHAMPS_ADRESSE:

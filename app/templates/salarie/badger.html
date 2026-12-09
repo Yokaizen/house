@@ -35,7 +35,7 @@
   <h2>Aujourd'hui</h2>
   {% for poste in journee.postes %}
   <p>Arrivée : {{ badgeage(poste.entree) }}<br>Départ : {{ badgeage(poste.sortie) }}
-  {% if poste.duree %}<br><span class="discret">Durée : {{ poste.duree|duree }}</span>{% endif %}</p>
+  {% if poste.duree and not moi.forfait_jours %}<br><span class="discret">Durée : {{ poste.duree|duree }}</span>{% endif %}</p>
   {% endfor %}
 </div>
 {% endif %}

@@ -18,19 +18,20 @@
 </form>
 <div class="feuille defilant">
 <table>
-  <thead><tr><th>Matricule</th><th>Nom</th><th>Rôle</th><th>Établissement</th><th>Manager</th><th>Domicile</th><th>Dernière connexion</th></tr></thead>
+  <thead><tr><th>Matricule</th><th>Nom</th><th>Rôle</th><th>Statut</th><th>Établissement</th><th>Manager</th><th>Domicile</th><th>Dernière connexion</th></tr></thead>
   <tbody>
   {% for x in utilisateurs %}
   <tr>
     <td>{{ x.matricule }}</td>
     <td class="nom">{% if moi.est_admin or x.role in ('salarie', 'manager') %}<a href="/admin/utilisateurs/{{ x.id }}"><strong>{{ x.nom }} {{ x.prenom }}</strong></a>{% else %}<strong>{{ x.nom }} {{ x.prenom }}</strong>{% endif %}{% if not x.actif %} <span class="pastille">Inactif</span>{% endif %}</td>
     <td>{{ ROLE_LIBELLES[x.role] }}</td>
+    <td>{{ STATUTS[x.statut] }}{% if x.forfait_jours %} ({{ x.jours_forfait or JOURS_FORFAIT_DEFAUT }} j){% elif x.heures_hebdo %} · {{ '%g'|format(x.heures_hebdo|float) }} h{% endif %}</td>
     <td>{{ x.etablissement.nom if x.etablissement else '–' }}</td>
     <td>{{ x.manager.nom_complet if x.manager else '–' }}</td>
     <td>{% if not x.teletravail_autorise %}<span class="discret">Sans télétravail</span>{% elif x.domicile_localise %}<span class="pastille dans_zone">Localisé</span>{% else %}<span class="pastille indetermine">À localiser</span>{% endif %}</td>
     <td>{{ x.derniere_connexion|date_fr if x.derniere_connexion else 'Jamais' }}</td>
   </tr>
-  {% else %}<tr class="vide"><td colspan="7">Aucun utilisateur.</td></tr>{% endfor %}
+  {% else %}<tr class="vide"><td colspan="8">Aucun utilisateur.</td></tr>{% endfor %}
   </tbody>
 </table>
 <p class="discret">{{ utilisateurs|length }} utilisateur(s).</p>

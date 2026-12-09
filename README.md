@@ -18,6 +18,8 @@ Application web de badgeage des arrivées et départs des salariés, avec contr�
 - Correction, ajout et suppression de badgeages avec motif obligatoire, tracés dans le journal d'audit.
 - Validation des saisies manuelles : prête, désactivée par défaut (paramètre).
 
+**Statut du salarié** : Employé (35 h préremplies), Agent de maîtrise ou Cadre hors forfait (36 h 45), Cadre au forfait jours (218 jours). Les cadres au forfait jours sont suivis en jours travaillés, sans durée affichée pour eux-mêmes ni pour leur manager (visible pour les RH), avec la seule alerte de repos quotidien parmi les alertes de durée. Après la mise à jour, tous les comptes existants sont « Employé » avec leur contrat actuel : les RH doivent ensuite indiquer le bon statut de chacun (fiche salarié ou import CSV avec la colonne `statut`).
+
 **RH (gestionnaires de paie) et administrateur**
 - Vue globale filtrable par établissement, manager et nom, avec export Excel (synthèse, détail, légende).
 - Correction des badgeages de tous les salariés, sans limite de date, tracée dans le journal d'audit.

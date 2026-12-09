@@ -30,11 +30,12 @@ Le mot de passe est le même pour tous les comptes : **`Proximy2026`**
 |---|---|---|
 | `ADMIN` | Administrateur | Tout, y compris l'administration |
 | `RH01` | RH | Vue globale, corrections, fiches salariés et import CSV |
-| `M001` | Manager (Sophie Lefèvre) | Son équipe : Lucas, Inès, Hugo |
+| `M001` | Manager (Sophie Lefèvre), cadre hors forfait | Son équipe : Lucas, Inès, Hugo, Camille |
 | `S001` | Salarié (Lucas Bernard) | Journée, télétravail le vendredi (mention « Domicile »), une journée mixte site/domicile, un oubli, des départs hors zone |
 | `S002` | Salariée (Inès Moreau) | Postes de nuit badgés depuis un ordinateur |
 | `S003` | Salarié (Hugo Garcia) | Temps partiel, un départ oublié, une journée longue |
 | `S004` | Salariée (Chloé Roux) | Agence de Créteil, sans manager, une position refusée |
+| `S005` | Salariée (Camille Fontaine) | Cadre au forfait jours : suivi en jours, longues journées sans alerte de durée, quelques repos de moins de 11 h |
 
 Pour tester plusieurs rôles en même temps, ouvrez une fenêtre de navigation privée pour le second compte.
 
@@ -52,6 +53,12 @@ Pour tester plusieurs rôles en même temps, ouvrez une fenêtre de navigation p
 - [ ] Ouvrir Inès : les postes de nuit sont rattachés au jour d'arrivée.
 - [ ] Corriger un badgeage de Hugo, avec un motif.
 - [ ] Vérifier que Chloé (`S004`) n'apparaît pas dans l'équipe.
+- [ ] Ouvrir Camille (cadre au forfait jours) : jours travaillés, aucune durée, seule l'alerte « Repos insuffisant ».
+
+**En tant que RH** (`RH01`)
+- [ ] Ouvrir Camille : les jours travaillés et la durée badgée (indicative) sont visibles.
+- [ ] Administration › Utilisateurs : changer le statut d'un salarié (le contrat se préremplit : 35 h, 36 h 45 ou 218 jours).
+- [ ] Vérifier que les Paramètres et les Établissements ne sont pas accessibles.
 
 **En tant qu'administrateur** (`ADMIN`)
 - [ ] « Suivi global » filtré par établissement, puis « Exporter (Excel) ».

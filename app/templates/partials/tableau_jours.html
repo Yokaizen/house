@@ -1,15 +1,18 @@
-{# Tableau jour par jour. Variables : jours, s ; facultatives : corriger, valider, retour, csrf. #}
+{# Tableau jour par jour. Variables : jours, s ; facultatives : corriger, valider, retour, csrf,
+   durees (faux : cadre au forfait jours vu par lui-même ou son manager, sans aucune durée). #}
+{% set avec_durees = durees is not defined or durees or not s.forfait %}
 {% from "partials/macros.html" import badgeage, alertes %}
 {% set semaines = {} %}{% for sem in s.semaines() %}{% set _ = semaines.update({(sem.annee, sem.numero): sem}) %}{% endfor %}
 <table>
-  <thead><tr><th>Jour</th><th>Arrivée</th><th>Départ</th><th class="num">Durée</th><th>Alertes</th>{% if corriger or valider %}<th>Actions</th>{% endif %}</tr></thead>
+  <thead><tr><th>Jour</th><th>Arrivée</th><th>Départ</th><th class="num">{{ 'Durée' if avec_durees else 'Décompte' }}</th><th>Alertes</th>{% if corriger or valider %}<th>Actions</th>{% endif %}</tr></thead>
   <tbody>
   {% for jour, j in jours %}
     {% set cle = jour.isocalendar()[:2] %}
     {% if (jour.weekday() == 6 or loop.first) and cle in semaines %}
       {% set sem = semaines[cle] %}
-      <tr class="semaine"><td colspan="3">Semaine {{ sem.numero }}</td><td class="num">{{ sem.duree|duree }}</td>
-        <td colspan="{{ 2 if corriger or valider else 1 }}">Contrat {{ sem.contrat|duree }} {{ alertes(sem.alertes) }}</td></tr>
+      <tr class="semaine"><td colspan="3">Semaine {{ sem.numero }}</td>
+        <td class="num">{{ sem.duree|duree if avec_durees else sem.jours ~ ' j' }}</td>
+        <td colspan="{{ 2 if corriger or valider else 1 }}">{% if sem.contrat is not none %}Contrat {{ sem.contrat|duree }}{% else %}{{ sem.jours }} jour(s) travaillé(s){% endif %} {{ alertes(sem.alertes) }}</td></tr>
     {% endif %}
     {% if j and j.postes %}
       {% for poste in j.postes %}
@@ -18,7 +21,7 @@
         <td>{{ badgeage(poste.entree, true) }}{% if poste.entree and poste.entree.horodatage|date_fr != jour|date_fr %} <span class="discret">({{ poste.entree.horodatage|date_fr }})</span>{% endif %}</td>
         <td>{{ badgeage(poste.sortie, true) }}{% if poste.sortie and poste.sortie.horodatage|date_fr != jour|date_fr %} <span class="discret">(le {{ poste.sortie.horodatage|date_fr }})</span>{% endif %}
           {% if poste.en_cours %}<span class="pastille info">En cours</span>{% endif %}</td>
-        <td class="num">{{ poste.duree|duree if poste.duree else '–' }}</td>
+        <td class="num">{% if avec_durees %}{{ poste.duree|duree if poste.duree else '–' }}{% elif loop.first %}1 j{% endif %}</td>
         <td>{{ alertes(poste.alertes) }}{% if 'repos' in poste.alertes %}<div class="discret">Repos précédent : {{ j.repos_avant|duree }}</div>{% endif %}</td>
         {% if corriger or valider %}
         <td>{% for p in poste.pointages %}{% include "partials/correction.html" %}{% endfor %}

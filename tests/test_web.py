@@ -1,10 +1,11 @@
 from datetime import date, time, timedelta
+from decimal import Decimal
 
 from openpyxl import load_workbook
 from io import BytesIO
 
 from app.models import Audit, Pointage, Utilisateur
-from app.services.temps import format_heure
+from app.services.temps import aujourd_hui, format_heure
 from tests.conftest import SITE
 
 
@@ -462,3 +463,132 @@ def test_mes_badgeages_affiche_les_semaines_vides(client_de, donnees, db):
     assert page.count('class="semaine"') == 6
     ligne = page.split("Semaine 46</td>")[1].split("</tr>")[0]
     assert "0 h 00" in ligne and "Contrat 35 h 00" in ligne
+
+
+def test_statut_du_salarie_fiche_et_import(client_de, db, donnees):
+    admin, sal = client_de("admin"), donnees["sal"]
+    assert db.get(Utilisateur, sal.id).statut == "employe"  # valeur par défaut des comptes existants
+    page = admin.get(f"/admin/utilisateurs/{sal.id}").text
+    assert "Cadre au forfait jours" in page and "Nombre de jours du forfait" in page
+    r = admin.post("/admin/utilisateurs/enregistrer", data={
+        "csrf_token": admin.csrf, "id": sal.id, "matricule": sal.matricule, "nom": sal.nom, "prenom": sal.prenom,
+        "role": "salarie", "statut": "cadre_forfait", "heures_hebdo": "", "jours_forfait": "", "actif": "on",
+        "manager_id": donnees["chef"].id}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    db.expire_all()
+    u = db.get(Utilisateur, sal.id)
+    assert u.forfait_jours and u.jours_forfait == 218
+    assert db.query(Audit).filter_by(action="modification_utilisateur").count() == 1
+
+    csv = ("matricule;nom;prenom;statut;heures_hebdo;jours_forfait\n"
+           "C001;Agent;Ali;Agent de maîtrise;;\n"
+           "C002;Cadre;Cléo;cadre_forfait;;210\n"
+           "C003;Partiel;Paul;employe;28;\n"
+           "C004;Faux;Fred;directeur;;\n").encode()
+    r = admin.post("/admin/import", data={"csrf_token": admin.csrf}, files={"fichier": ("u.csv", csv, "text/csv")})
+    assert "directeur" in r.text
+    par = {x.matricule: x for x in db.query(Utilisateur).filter(Utilisateur.matricule.like("C00%"))}
+    assert par["C001"].statut == "agent_maitrise" and float(par["C001"].heures_hebdo) == 36.75
+    assert par["C002"].forfait_jours and par["C002"].jours_forfait == 210
+    assert par["C003"].statut == "employe" and float(par["C003"].heures_hebdo) == 28
+    assert "C004" not in par
+    # Réimport sans la colonne statut : rien ne change.
+    admin.post("/admin/import", data={"csrf_token": admin.csrf},
+               files={"fichier": ("u.csv", b"matricule;nom;prenom\nC002;Cadre;Cleo\n", "text/csv")})
+    db.expire_all()
+    assert db.query(Utilisateur).filter_by(matricule="C002").one().forfait_jours
+
+
+def test_forfait_jours_sans_duree_pour_le_manager(client_de, db, donnees):
+    from app.services.temps import local_vers_utc
+    sal = donnees["sal"]
+    sal.statut, sal.jours_forfait = "cadre_forfait", 218
+    j = aujourd_hui() - timedelta(days=2)
+    for jour, h1, h2 in [(j - timedelta(days=1), 8, 23), (j, 7, 20)]:  # 15 h puis 8 h de repos, 13 h
+        db.add(Pointage(utilisateur_id=sal.id, type="entree", horodatage=local_vers_utc(jour, time(h1)),
+                        zone_statut="dans_zone"))
+        db.add(Pointage(utilisateur_id=sal.id, type="sortie", horodatage=local_vers_utc(jour, time(h2)),
+                        zone_statut="dans_zone"))
+    db.commit()
+    periode = f"periode=perso&debut={(j - timedelta(days=1)).isoformat()}&fin={j.isoformat()}"
+    chef = client_de("chef")
+    suivi = chef.get(f"/equipe?{periode}").text
+    assert "Forfait jours : <strong>2 j travaillé(s)</strong>" in suivi and "28 h 00" not in suivi
+    detail = chef.get(f"/equipe/{sal.id}?{periode}").text
+    assert "Jours travaillés" in detail and "15 h 00" not in detail and "28 h 00" not in detail
+    assert "Repos insuffisant" in detail
+    assert "Durée journalière élevée" not in detail and "Amplitude élevée" not in detail
+    # Les RH voient la durée.
+    rh = client_de("rh").get(f"/equipe/{sal.id}?{periode}").text
+    assert "28 h 00" in rh and "15 h 00" in rh
+    # Le salarié lui-même ne voit pas de durée.
+    soi = client_de("sal").get(f"/mes-badgeages?mois={j:%Y-%m}").text
+    assert "Jours travaillés" in soi and "13 h 00" not in soi
+    # Export : sans durée pour le manager, avec durée pour les RH.
+    for qui, attendu in (("chef", None), ("rh", timedelta(hours=28))):
+        wb = load_workbook(BytesIO(client_de(qui).get(f"/equipe/export.xlsx?{periode}").content))
+        ws = wb["Synthèse"]
+        entetes = [c.value for c in ws[4]]
+        lignes = [{entetes[i]: c.value for i, c in enumerate(r)} for r in ws.iter_rows(min_row=5)]
+        ligne = next(x for x in lignes if x["Matricule"] == "SAL01")
+        assert ligne["Statut"] == "Cadre au forfait jours" and ligne["Jours travaillés (forfait jours)"] == 2
+        assert ligne["Durée théorique"] is None and ligne["Durée badgée"] == attendu
+
+
+def _fiche(admin, u, **champs):
+    data = {"csrf_token": admin.csrf, "id": u.id, "matricule": u.matricule, "nom": u.nom, "prenom": u.prenom,
+            "role": u.role, "actif": "on", "heures_hebdo": str(u.heures_hebdo).replace(".", ",")}
+    data.update(champs)
+    return admin.post("/admin/utilisateurs/enregistrer", data=data, follow_redirects=False)
+
+
+def test_statut_conserve_et_contrat_personnalise_protege(client_de, db, donnees):
+    admin, sal = client_de("admin"), donnees["sal"]
+    # Statut absent du formulaire : le statut du compte est conservé.
+    sal.statut = "agent_maitrise"
+    sal.heures_hebdo = Decimal("36.75")
+    db.commit()
+    assert _fiche(admin, sal).status_code == 303
+    db.expire_all()
+    assert db.get(Utilisateur, sal.id).statut == "agent_maitrise"
+    # Changement de statut sans toucher au contrat par défaut : il suit le statut.
+    assert _fiche(admin, sal, statut="employe").status_code == 303
+    db.expire_all()
+    assert float(db.get(Utilisateur, sal.id).heures_hebdo) == 35
+    # Temps partiel : le contrat de 28 h n'est pas écrasé par un changement de statut.
+    assert _fiche(admin, sal, statut="employe", heures_hebdo="28").status_code == 303
+    assert _fiche(admin, sal, statut="agent_maitrise", heures_hebdo="28").status_code == 303
+    db.expire_all()
+    u = db.get(Utilisateur, sal.id)
+    assert u.statut == "agent_maitrise" and float(u.heures_hebdo) == 28
+    # Chiffres non ASCII refusés pour le forfait.
+    r = _fiche(admin, u, statut="cadre_forfait", jours_forfait="²¹⁸")
+    assert r.status_code == 400 and "compris entre 1 et 366" in r.text
+
+
+def test_import_jours_forfait_hors_forfait_signale(client_de, db, donnees):
+    admin = client_de("admin")
+    csv = ("matricule;nom;prenom;statut;jours_forfait\n"
+           "D001;Dupont;Dan;employee;200\n"
+           "D002;Durand;Dora;Cadre forfait jours;\n").encode()
+    r = admin.post("/admin/import", data={"csrf_token": admin.csrf}, files={"fichier": ("u.csv", csv, "text/csv")})
+    assert "jours_forfait ignoré pour D001" in r.text
+    par = {x.matricule: x for x in db.query(Utilisateur).filter(Utilisateur.matricule.like("D00%"))}
+    assert par["D001"].statut == "employe" and par["D001"].jours_forfait is None
+    assert par["D002"].forfait_jours and par["D002"].jours_forfait == 218
+
+
+def test_rh_au_forfait_ne_voit_pas_ses_propres_durees(client_de, db, donnees):
+    from app.services.temps import local_vers_utc
+    rh = donnees["rh"]
+    rh.statut, rh.jours_forfait = "cadre_forfait", 218
+    j = aujourd_hui() - timedelta(days=2)
+    db.add(Pointage(utilisateur_id=rh.id, type="entree", horodatage=local_vers_utc(j, time(8)), zone_statut="dans_zone"))
+    db.add(Pointage(utilisateur_id=rh.id, type="sortie", horodatage=local_vers_utc(j, time(19)), zone_statut="dans_zone"))
+    db.commit()
+    c = client_de("rh")
+    periode = f"periode=perso&debut={j.isoformat()}&fin={j.isoformat()}"
+    detail, suivi = c.get(f"/equipe/{rh.id}?{periode}"), c.get(f"/equipe?{periode}")
+    assert detail.status_code == suivi.status_code == 200
+    assert "Jours travaillés" in detail.text and "11 h 00" not in detail.text
+    assert rh.nom in suivi.text and "11 h 00" not in suivi.text
