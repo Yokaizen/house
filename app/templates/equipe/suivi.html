@@ -22,6 +22,8 @@
       {% for m in managers %}<option value="{{ m.id }}" {{ 'selected' if f.manager == m.id }}>{{ m.nom }} {{ m.prenom }}</option>{% endfor %}
     </select></div>
   {% endif %}
+  <div class="champ"><label for="vue">Affichage</label>
+    <select id="vue" name="vue">{% for code, lib in VUES.items() %}<option value="{{ code }}" {{ 'selected' if f.vue == code }}>{{ lib }}</option>{% endfor %}</select></div>
   <div class="champ"><label for="q">Recherche</label><input type="search" id="q" name="q" value="{{ f.q }}" placeholder="Nom, matricule"></div>
   <div class="champ" style="flex:0"><label class="case"><input type="checkbox" name="alertes" value="1" {{ 'checked' if f.alertes }}><span>Avec alertes</span></label></div>
   <div class="champ" style="flex:0"><button class="bouton" type="submit">Afficher</button></div>
@@ -31,12 +33,15 @@
   <p class="discret">Du {{ f.debut|date_fr }} au {{ f.fin|date_fr }} · {{ lignes|length }} collaborateur(s).
     Durée théorique : contrat ÷ 5 par jour ouvré jusqu'à aujourd'hui, hors absences.
     Cadres au forfait jours : suivi en jours travaillés{{ ', durée indicative' if moi.vue_globale else ', sans durée' }}.</p>
+  {% if message_vue %}<p class="lecture">{{ message_vue }}</p>{% endif %}
   <div class="defilant">
   <table>
     <thead><tr>
       <th>Collaborateur</th>{% if moi.vue_globale %}<th class="masque-mobile">Établissement</th>{% endif %}
       <th class="num" title="Jours avec au moins une arrivée et son départ">Jours complets</th><th class="num">Badgé</th><th class="num">Théorique</th><th class="num">Écart</th>
       {% for a, m in mois %}<th class="num">{{ MOIS_COURTS[m - 1] }} {{ a }}</th>{% endfor %}
+      {% if f.vue == 'semaine' %}{% for a, n in colonnes %}<th class="num" title="Semaine {{ n }} de {{ a }}">S{{ n }}</th>{% endfor %}
+      {% elif f.vue == 'jour' %}{% for d in colonnes %}<th class="num {{ 'weekend' if d.weekday() >= 5 }}">{{ d|date_fr(true) }}</th>{% endfor %}{% endif %}
       <th>Vigilance</th><th class="num">Manuels</th>
     </tr></thead>
     <tbody>
@@ -55,12 +60,17 @@
         <td class="num {{ 'negatif' if s.ecart.total_seconds() < 0 }}">{{ s.ecart|duree(true) }}</td>{% endif %}
         {% set pm = s.par_mois() %}
         {% for cle in mois %}<td class="num">{{ pm.get(cle)|duree if pm.get(cle) and not sans_duree else '–' }}</td>{% endfor %}
+        {% if f.vue == 'semaine' %}{% set sems = {} %}{% for x in s.semaines() %}{% set _ = sems.update({(x.annee, x.numero): x}) %}{% endfor %}
+          {% for cle in colonnes %}{% set x = sems.get(cle) %}<td class="num">{% if not x or not x.jours %}<span class="discret">–</span>{% elif sans_duree %}{{ x.jours }} j{% else %}{{ x.duree|duree }}{% endif %}</td>{% endfor %}
+        {% elif f.vue == 'jour' %}
+          {% for d in colonnes %}{% set jo = s.journees.get(d) %}<td class="num {{ 'weekend' if d.weekday() >= 5 }}">{% if not jo %}<span class="discret">–</span>{% elif sans_duree %}<span title="Jour travaillé">✓</span>{% else %}{{ jo.duree|duree }}{% endif %}</td>{% endfor %}
+        {% endif %}
         <td>{% for a, n in c.items() if a in ALERTES_GRAVES %}<span class="pastille grave">{{ COMPTEURS.get(a, ALERTES[a]) }} : {{ n }}{{ ' sem.' if a == 'duree_semaine' else ('' if a in COMPTEURS else ' j') }}</span> {% else %}<span class="discret">–</span>{% endfor %}
           {% if c.get('en_attente') %}<span class="pastille attente">{{ c.en_attente }} à valider</span>{% endif %}</td>
         <td class="num">{{ c.get('manuel', 0) }}</td>
       </tr>
     {% else %}
-      <tr class="vide"><td colspan="10">Aucun collaborateur ne correspond à ces critères.</td></tr>
+      <tr class="vide"><td colspan="{{ 10 + mois|length + colonnes|length }}">Aucun collaborateur ne correspond à ces critères.</td></tr>
     {% endfor %}
     </tbody>
   </table>

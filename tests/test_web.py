@@ -592,3 +592,24 @@ def test_rh_au_forfait_ne_voit_pas_ses_propres_durees(client_de, db, donnees):
     assert detail.status_code == suivi.status_code == 200
     assert "Jours travaillés" in detail.text and "11 h 00" not in detail.text
     assert rh.nom in suivi.text and "11 h 00" not in suivi.text
+
+
+def test_suivi_heures_par_semaine_et_par_jour(client_de, db, donnees):
+    from app.services.temps import local_vers_utc
+    sal, sous = donnees["sal"], donnees["sous"]
+    j = date(2026, 11, 18)  # mercredi, semaine 47
+    for u in (sal, sous):
+        for type_, h in (("entree", time(8)), ("sortie", time(15, 30))):
+            db.add(Pointage(utilisateur_id=u.id, type=type_, horodatage=local_vers_utc(j, h), zone_statut="dans_zone"))
+    sous.statut = "cadre_forfait"
+    sal.manager_id = sous.manager_id = donnees["chef"].id
+    db.commit()
+    chef = client_de("chef")
+    page = chef.get("/equipe?periode=perso&debut=2026-11-01&fin=2026-11-30&vue=semaine").text
+    assert "<th class=\"num\" title=\"Semaine 47 de 2026\">S47</th>" in page
+    assert page.count("7 h 30") == 2  # total et semaine 47 de SAL01 ; aucune durée pour le forfait jours
+    assert ">1 j<" in page
+    page = chef.get("/equipe?periode=perso&debut=2026-11-16&fin=2026-11-22&vue=jour").text
+    assert "mer. 18/11/2026" in page and "✓" in page
+    page = chef.get("/equipe?periode=3mois&vue=jour").text
+    assert "limité à 31 jours" in page
