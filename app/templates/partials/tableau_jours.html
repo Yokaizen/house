@@ -19,7 +19,7 @@
         <td>{{ badgeage(poste.sortie, true) }}{% if poste.sortie and poste.sortie.horodatage|date_fr != jour|date_fr %} <span class="discret">(le {{ poste.sortie.horodatage|date_fr }})</span>{% endif %}
           {% if poste.en_cours %}<span class="pastille info">En cours</span>{% endif %}</td>
         <td class="num">{{ poste.duree|duree if poste.duree else '–' }}</td>
-        <td>{% if loop.first %}{{ alertes(j.alertes) }}{% if 'repos' in j.alertes %}<div class="discret">Repos précédent : {{ j.repos_avant|duree }}</div>{% endif %}{% endif %}</td>
+        <td>{{ alertes(poste.alertes) }}{% if 'repos' in poste.alertes %}<div class="discret">Repos précédent : {{ j.repos_avant|duree }}</div>{% endif %}</td>
         {% if corriger or valider %}
         <td>{% for p in poste.pointages %}{% include "partials/correction.html" %}{% endfor %}
           {% if corriger and not poste.en_cours and not (poste.entree and poste.sortie) and (not date_min or jour.isoformat() >= date_min) %}{% include "partials/ajout_manquant.html" %}{% endif %}</td>

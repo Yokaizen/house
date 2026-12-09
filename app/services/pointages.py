@@ -385,6 +385,7 @@ class Poste:
     entree: Pointage | None
     sortie: Pointage | None
     en_cours: bool = False
+    alertes: list[str] = field(default_factory=list)  # alertes affichées sur la ligne de ce poste
 
     @property
     def debut(self) -> datetime | None:
@@ -471,29 +472,36 @@ def construire_journees(postes: list[Poste], regles: dict) -> dict[date, Journee
     fin_precedente: datetime | None = None
     for jour in sorted(journees):
         j = journees[jour]
-        alertes: list[str] = []
+        # Chaque alerte est rattachée au poste (à la ligne) qu'elle concerne.
         for poste in j.postes:
+            poste.alertes = []
             if poste.entree and not poste.sortie and not poste.en_cours:
-                alertes.append("sortie_manquante")
+                poste.alertes.append("sortie_manquante")
             if poste.sortie and not poste.entree:
-                alertes.append("entree_manquante")
+                poste.alertes.append("entree_manquante")
+            for p in poste.pointages:
+                if p.zone_statut in ("hors_zone", "indetermine", "indisponible"):
+                    poste.alertes.append(p.zone_statut)
+                if p.est_manuel:
+                    poste.alertes.append("manuel")
+                if p.statut_validation == "en_attente":
+                    poste.alertes.append("en_attente")
+        # Alertes de la journée : le repos précède la première arrivée, la durée et
+        # l'amplitude se constatent en fin de journée.
+        dernier = j.postes[-1]
         premier_debut = min((p.debut for p in j.postes if p.debut), default=None)
+        premier = next((p for p in j.postes if p.debut == premier_debut), j.postes[0])  # ligne de la 1re arrivée
         if fin_precedente and premier_debut and premier_debut > fin_precedente:
             j.repos_avant = premier_debut - fin_precedente
             if j.repos_avant < timedelta(hours=regles["alerte_repos_quotidien_h"]):
-                alertes.append("repos")
+                premier.alertes.insert(0, "repos")
         if j.duree > timedelta(hours=regles["alerte_duree_jour_h"]):
-            alertes.append("duree_jour")
+            dernier.alertes.append("duree_jour")
         if j.amplitude and j.amplitude > timedelta(hours=regles["alerte_amplitude_h"]):
-            alertes.append("amplitude")
-        for p in j.pointages:
-            if p.zone_statut in ("hors_zone", "indetermine", "indisponible"):
-                alertes.append(p.zone_statut)
-            if p.est_manuel:
-                alertes.append("manuel")
-            if p.statut_validation == "en_attente":
-                alertes.append("en_attente")
-        j.alertes = list(dict.fromkeys(alertes))
+            dernier.alertes.append("amplitude")
+        for poste in j.postes:
+            poste.alertes = list(dict.fromkeys(poste.alertes))
+        j.alertes = list(dict.fromkeys(a for poste in j.postes for a in poste.alertes))
         fins = [p.fin for p in j.postes if p.fin]
         if fins:
             fin_precedente = max(fins)
