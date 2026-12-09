@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from app.config import get_settings
 from app.db import SessionLocal
-from app.models import ROLE_LIBELLES, ZONE_LIBELLES, Utilisateur
+from app.models import LIEUX, ROLE_LIBELLES, ZONE_LIBELLES, Utilisateur
 from app.services.pointages import ALERTES, ALERTES_GRAVES, COMPTEURS
 from app.services.temps import (
     MOIS,
@@ -30,7 +30,7 @@ env.filters["heure_saisie"] = format_heure
 env.filters["date_fr"] = format_date
 env.filters["date_iso"] = lambda dt: vers_local(dt).date().isoformat() if dt else ""
 env.globals.update(
-    ROLE_LIBELLES=ROLE_LIBELLES, ZONE_LIBELLES=ZONE_LIBELLES, ALERTES=ALERTES, ALERTES_GRAVES=ALERTES_GRAVES, COMPTEURS=COMPTEURS,
+    ROLE_LIBELLES=ROLE_LIBELLES, ZONE_LIBELLES=ZONE_LIBELLES, LIEUX=LIEUX, ALERTES=ALERTES, ALERTES_GRAVES=ALERTES_GRAVES, COMPTEURS=COMPTEURS,
     libelle_mois=libelle_mois, MOIS=MOIS, MOIS_COURTS=MOIS_COURTS, aujourd_hui=aujourd_hui, fuseau=get_settings().timezone,
 )
 

@@ -1,4 +1,4 @@
-from app.services.geo import Lieu, distance_m, evaluer_zone
+from app.services.geo import Lieu, distance_m, evaluer_zone, type_du_lieu
 
 SITE = Lieu(48.95, 2.38, 100)
 
@@ -41,3 +41,23 @@ def test_aucun_lieu():
 def test_plusieurs_lieux():
     domicile = Lieu(48.80, 2.20, 100)
     assert evaluer_zone(48.8001, 2.2001, 10, [SITE, domicile], 150) == "dans_zone"
+
+
+def test_type_du_lieu_sans_lieu():
+    assert type_du_lieu(48.95, 2.38, 10, []) is None
+
+
+def test_type_du_lieu_domicile_dans_la_zone_de_l_agence():
+    """Un domicile à 300 m d'une agence de 500 m de rayon : chez soi, c'est « Domicile »."""
+    agence = Lieu(48.95, 2.38, 500, "site")
+    domicile = Lieu(48.9527, 2.38, 100, "domicile")  # environ 300 m au nord
+    assert evaluer_zone(48.9527, 2.38, 10, [agence, domicile], 150) == "dans_zone"
+    assert type_du_lieu(48.9527, 2.38, 10, [agence, domicile]) == "domicile"
+    assert type_du_lieu(48.95, 2.38, 10, [agence, domicile]) == "site"
+
+
+def test_type_du_lieu_tient_compte_de_la_precision():
+    """Position à 150 m du centre d'un domicile de 100 m, précision 80 m : dans la zone du domicile."""
+    agence = Lieu(48.95, 2.38, 100, "site")
+    domicile = Lieu(48.80, 2.20, 100, "domicile")
+    assert type_du_lieu(48.80135, 2.20, 80, [agence, domicile]) == "domicile"
