@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 
 from openpyxl import load_workbook
 from io import BytesIO
@@ -130,6 +130,9 @@ def test_export_excel(client_de, donnees):
     assert r.status_code == 200
     wb = load_workbook(BytesIO(r.content))
     assert wb.sheetnames == ["Synthèse", "Détail", "Légende"]
+    entetes = [c.value for c in wb["Synthèse"][4]]
+    assert "Jours complets" in entetes and "Jours avec hors zone" in entetes
+    assert "Jours travaillés" not in entetes and "Hors zone" not in entetes
 
 
 def test_pages_admin(client_de, donnees):
@@ -412,3 +415,14 @@ def test_rh_valide_les_saisies(client_de, db, donnees):
     rh.post(f"/pointages/{p.id}/valider", data={"csrf_token": rh.csrf, "decision": "valider"})
     db.expire_all()
     assert db.get(Pointage, p.id).statut_validation == "valide"
+
+
+def test_libelles_du_suivi_global(client_de, db, donnees):
+    from app.services.temps import local_vers_utc
+    sal = donnees["sal"]
+    j = date.today() - timedelta(days=1)
+    db.add(Pointage(utilisateur_id=sal.id, type="entree", horodatage=local_vers_utc(j, time(8)),
+                    zone_statut="hors_zone"))
+    db.commit()
+    page = client_de("chef").get("/equipe?periode=12mois").text
+    assert "Jours complets" in page and "Jours avec hors zone : 1" in page
