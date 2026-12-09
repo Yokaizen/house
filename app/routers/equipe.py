@@ -74,7 +74,7 @@ def suivi(request: Request, u: Utilisateur = Depends(utilisateur_connecte), db: 
     managers = db.scalars(
         select(Utilisateur).where(Utilisateur.id.in_(select(Utilisateur.manager_id).where(
             Utilisateur.manager_id.is_not(None)))).order_by(Utilisateur.nom)).all() if u.vue_globale else []
-    en_attente = _saisies_en_attente(db, u) if P.lire(db, "validation_manager") else []
+    en_attente = _saisies_en_attente(db, u)
     return rendre(request, "equipe/suivi.html", f=f, lignes=lignes, mois=mois if len(mois) > 1 else [],
                   PERIODES=PERIODES, managers=managers, nb_en_attente=len(en_attente),
                   etablissements=db.scalars(select(Etablissement).order_by(Etablissement.nom)).all(),
@@ -165,7 +165,8 @@ def supprimer(pid: int, motif: str = Form(""), retour: str = Form(""),
 
 
 def _saisies_en_attente(db: Session, u: Utilisateur) -> list[Pointage]:
-    requete = select(Pointage).where(Pointage.statut_validation == "en_attente").order_by(Pointage.horodatage)
+    requete = (select(Pointage).where(Pointage.statut_validation == "en_attente", Pointage.utilisateur_id != u.id)
+               .order_by(Pointage.horodatage))
     if not u.est_admin:
         ids = ids_equipe(db, u)
         if not ids:

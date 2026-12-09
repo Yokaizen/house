@@ -16,6 +16,8 @@ from app.services.pointages import (
     etat_courant,
     journees_en_liste,
     lieux_autorises,
+    peut_corriger,
+    saisie_a_valider,
     saisie_manuelle,
     syntheses,
 )
@@ -72,14 +74,19 @@ def mes_badgeages(request: Request, mois: str | None = None, u: Utilisateur = De
     s = syntheses(db, [u], debut, fin)[0]
     prec, suiv = ajouter_mois(annee, m, -1), ajouter_mois(annee, m, 1)
     return rendre(request, "salarie/historique.html", s=s, jours=journees_en_liste(s), annee=annee, mois=m,
+                  corriger_soi=peut_corriger(db, u, u),
                   prec=f"{prec[0]}-{prec[1]:02d}",
                   suiv=f"{suiv[0]}-{suiv[1]:02d}" if date(*suiv, 1) <= j else None)
+
+
+def _validation(db: Session, u: Utilisateur) -> bool:
+    return saisie_a_valider(u, P.tous(db))
 
 
 @router.get("/oubli")
 def page_oubli(request: Request, u: Utilisateur = Depends(utilisateur_connecte), db: Session = Depends(get_db)):
     return rendre(request, "salarie/oubli.html", jours_max=P.lire(db, "saisie_manuelle_jours_max"),
-                  validation=P.lire(db, "validation_manager"), aujourdhui=aujourd_hui().isoformat())
+                  validation=_validation(db, u), aujourdhui=aujourd_hui().isoformat())
 
 
 @router.post("/oubli", dependencies=[Depends(verifier_csrf)])
@@ -96,7 +103,7 @@ def oubli(
         p = saisie_manuelle(db, u, type, jour, heure, motif)
     except ErreurMetier as e:
         return rendre(request, "salarie/oubli.html", statut=400, erreur=str(e),
-                      jours_max=P.lire(db, "saisie_manuelle_jours_max"), validation=P.lire(db, "validation_manager"),
+                      jours_max=P.lire(db, "saisie_manuelle_jours_max"), validation=_validation(db, u),
                       aujourdhui=aujourd_hui().isoformat(), valeurs={"type": type, "jour": jour, "heure": heure,
                                                                      "motif": motif})
     msg = "Saisie enregistrée" + (" : elle sera visible après validation par votre manager."

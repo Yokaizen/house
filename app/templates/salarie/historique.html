@@ -15,5 +15,6 @@
   {% include "partials/tableau_jours.html" %}
   </div>
 </div>
-<div class="actions"><a class="bouton principal" href="/oubli">J'ai oublié de badger</a></div>
+<div class="actions"><a class="bouton principal" href="/oubli">J'ai oublié de badger</a>
+  {% if corriger_soi %}<a class="bouton secondaire" href="/equipe/{{ moi.id }}">Corriger mes badgeages</a>{% endif %}</div>
 {% endblock %}

@@ -77,8 +77,6 @@ def relancer_oublis(db) -> None:
 
 def rappeler_validations(db) -> None:
     """Un rappel par jour (vers 8 h) aux managers ayant des saisies en attente."""
-    if not P.lire(db, "validation_manager"):
-        return
     cle = "_dernier_rappel_validations"
     deja = db.get(Parametre, cle)
     if deja and deja.valeur == aujourd_hui().isoformat():

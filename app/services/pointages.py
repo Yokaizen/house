@@ -176,6 +176,18 @@ def _controler_coherence(db: Session, cible: Utilisateur, type_: str, horodatage
             "En cas d'erreur sur un badgeage existant, demandez une correction.")
 
 
+def a_un_manager_actif(u: Utilisateur) -> bool:
+    return u.manager is not None and u.manager.actif
+
+
+def saisie_a_valider(u: Utilisateur, regles: dict) -> bool:
+    """Un manager, un RH ou un admin qui a un manager (actif) fait toujours valider ses saisies par lui ;
+    sans manager, il corrige directement. Pour les salariés, le paramètre décide."""
+    if u.encadrant:
+        return a_un_manager_actif(u)
+    return regles["validation_manager"]
+
+
 def saisie_manuelle(db: Session, u: Utilisateur, type_: str, jour: date, heure: time, motif: str) -> Pointage:
     """« J'ai oublié de badger » : saisie par le salarié lui-même."""
     _controler_type(type_)
@@ -200,7 +212,7 @@ def saisie_manuelle(db: Session, u: Utilisateur, type_: str, jour: date, heure: 
         source="manuel",
         zone_statut="non_applicable",
         motif=motif[:1000],
-        statut_validation="en_attente" if regles["validation_manager"] else "valide",
+        statut_validation="en_attente" if saisie_a_valider(u, regles) else "valide",
         cree_par_id=u.id,
     )
     db.add(p)
@@ -307,17 +319,23 @@ def peut_voir(db: Session, acteur: Utilisateur, cible: Utilisateur) -> bool:
 
 
 def peut_corriger(db: Session, acteur: Utilisateur, cible: Utilisateur) -> bool:
+    if acteur.id == cible.id:
+        # Ses propres badgeages : seulement sans manager pour valider (sinon, demande à son manager),
+        # et pour un manager, si les managers ont le droit de corriger.
+        if not acteur.encadrant or a_un_manager_actif(acteur):
+            return False
+        return acteur.role != "manager" or P.lire(db, "manager_peut_corriger")
     if acteur.est_admin:
         return True
-    if acteur.id == cible.id:
-        return False
     return P.lire(db, "manager_peut_corriger") and cible.id in ids_equipe(db, acteur)
 
 
 def peut_valider(db: Session, acteur: Utilisateur, cible: Utilisateur) -> bool:
+    if acteur.id == cible.id:
+        return False  # personne ne valide ses propres saisies
     if acteur.est_admin:
         return True
-    return acteur.id != cible.id and cible.id in ids_equipe(db, acteur)
+    return cible.id in ids_equipe(db, acteur)
 
 
 # ---------------------------------------------------------------------------

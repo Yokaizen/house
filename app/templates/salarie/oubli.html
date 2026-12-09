@@ -7,7 +7,7 @@
   <p class="sur-titre">Saisie manuelle</p>
   <h1>J'ai oublié de badger</h1>
   <p class="lecture">Cette saisie sera identifiée comme <strong>manuelle</strong> et visible comme telle par votre manager.
-    {% if validation %}Elle sera prise en compte après sa validation.{% endif %}
+    {% if validation %}Elle sera prise en compte après sa validation{% if moi.manager %} par {{ moi.manager.nom_complet }}{% endif %}.{% endif %}
     Vous pouvez saisir un oubli datant de {{ jours_max }} jours au plus.</p>
   {% if erreur %}<div class="flash erreur" role="alert">{{ erreur }}</div>{% endif %}
   <form method="post" action="/oubli">

@@ -122,6 +122,11 @@ class Utilisateur(Base):
     def vue_globale(self) -> bool:
         return self.role in ("admin", "rh")
 
+    @property
+    def encadrant(self) -> bool:
+        """Manager, RH ou administrateur : ne corrige pas seul ses propres badgeages s'il a un manager."""
+        return self.role in ("manager", "rh", "admin")
+
 
 class SessionAuth(Base):
     __tablename__ = "sessions"
