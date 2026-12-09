@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Etablissement, Pointage, Utilisateur
-from app.security import AccesRefuse, utilisateur_connecte, verifier_csrf
+from app.security import AccesRefuse, exiger_vue_globale, utilisateur_connecte, verifier_csrf
 from app.services import parametres as P
 from app.services.export import exporter_excel
+from app.services.nuit import exporter_heures_nuit
 from app.services.pointages import (
     ErreurMetier,
     ajout_par_responsable,
@@ -25,7 +26,7 @@ from app.services.pointages import (
     syntheses,
     valider_saisie,
 )
-from app.services.temps import aujourd_hui
+from app.services.temps import ajouter_mois, aujourd_hui, fin_de_mois
 from app.templating import PERIODES, mois_entre, periode, rediriger, rendre
 
 router = APIRouter()
@@ -100,7 +101,8 @@ def suivi(request: Request, u: Utilisateur = Depends(utilisateur_connecte), db: 
             Utilisateur.manager_id.is_not(None)))).order_by(Utilisateur.nom)).all() if u.vue_globale else []
     en_attente = _saisies_en_attente(db, u)
     colonnes, message_vue = _colonnes(f)
-    return rendre(request, "equipe/suivi.html", f=f, lignes=lignes,
+    precedent = ajouter_mois(aujourd_hui().year, aujourd_hui().month, -1)
+    return rendre(request, "equipe/suivi.html", f=f, lignes=lignes, mois_nuit="%d-%02d" % precedent,
                   mois=mois if len(mois) > 1 and f["vue"] == "totaux" else [],
                   VUES=VUES, colonnes=colonnes, message_vue=message_vue,
                   PERIODES=PERIODES, managers=managers, nb_en_attente=len(en_attente),
@@ -117,6 +119,28 @@ def export(request: Request, u: Utilisateur = Depends(utilisateur_connecte), db:
     flux = exporter_excel(lignes, f["debut"], f["fin"], mois_entre(f["debut"], f["fin"]),
                           durees_forfait=u.vue_globale)
     nom = f"badgeages_{f['debut']:%Y%m%d}_{f['fin']:%Y%m%d}.xlsx"
+    return StreamingResponse(flux, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             headers={"Content-Disposition": f'attachment; filename="{nom}"'})
+
+
+@router.get("/equipe/heures-nuit.xlsx")
+def export_heures_nuit(request: Request, mois: str = "", u: Utilisateur = Depends(exiger_vue_globale),
+                       db: Session = Depends(get_db)):
+    """Relevé mensuel des heures de nuit pour la paie (RH et administrateurs)."""
+    j = aujourd_hui()
+    try:
+        annee, m = (int(x) for x in mois.split("-"))
+        date(annee, m, 1)
+    except (ValueError, OverflowError):  # mois absent ou invalide : le mois précédent (paie)
+        annee, m = ajouter_mois(j.year, j.month, -1)
+    debut, fin = date(annee, m, 1), fin_de_mois(annee, m)
+    f = _filtres(request)
+    concernes = [x for x in _perimetre(db, u, f["etablissement"], f["manager"], f["q"], inclure_inactifs=True)
+                 if not x.forfait_jours]
+    regles = P.tous(db)
+    lignes = [s for s in syntheses(db, concernes, debut, fin) if s.utilisateur.actif or s.journees_periode]
+    flux = exporter_heures_nuit(lignes, annee, m, fin, regles["heures_nuit_debut"], regles["heures_nuit_fin"])
+    nom = f"heures_de_nuit_{annee}_{m:02d}.xlsx"
     return StreamingResponse(flux, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                              headers={"Content-Disposition": f'attachment; filename="{nom}"'})
 

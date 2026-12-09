@@ -24,6 +24,7 @@ Application web de badgeage des arrivées et départs des salariés, avec contr�
 **RH (gestionnaires de paie) et administrateur**
 - Vue globale filtrable par établissement, manager et nom, avec export Excel (synthèse, détail, légende).
 - Correction des badgeages de tous les salariés, sans limite de date, tracée dans le journal d'audit.
+- Relevé mensuel des heures de nuit pour la paie (Excel), selon la plage paramétrée (0 h à 6 h par défaut), hors cadres au forfait jours.
 - RH : validation des saisies manuelles, fiches des salariés et managers (création, modification, domicile, télétravail, mot de passe) et import CSV. Les comptes RH et administrateur, dont le sien, restent gérés par un administrateur.
 - Administrateur seulement : établissements, paramètres, journal d'audit, comptes RH et administrateur, suppression définitive d'un compte.
 
