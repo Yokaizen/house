@@ -185,9 +185,18 @@ def ajout_par_responsable(db: Session, acteur: Utilisateur, cible: Utilisateur, 
     return p
 
 
-def modifier_pointage(db: Session, acteur: Utilisateur, p: Pointage, type_: str, jour: date,
+def modifier_pointage(db: Session, acteur: Utilisateur, p: Pointage, type_: str | None, jour: date,
                       heure: time, motif: str) -> None:
-    _controler_type(type_)
+    """Corrige la date ou l'heure d'un badgeage. Le type (arrivée ou départ) ne change jamais :
+    transformer une arrivée en départ faisait disparaître l'arrivée du jour (anomalie 12)."""
+    if type_:
+        _controler_type(type_)
+    if type_ and type_ != p.type:
+        manque = "le départ" if type_ == "sortie" else "l'arrivée"
+        raise ErreurMetier(
+            "Une correction ne change pas une arrivée en départ (ni l'inverse). "
+            f"Pour un oubli, utilisez « Ajouter {manque} » sur la ligne du jour ; "
+            "pour un badgeage du mauvais type, supprimez-le puis ajoutez le bon.")
     motif = (motif or "").strip()
     if len(motif) < 3:
         raise ErreurMetier("Le motif de la correction est obligatoire.")
@@ -195,7 +204,6 @@ def modifier_pointage(db: Session, acteur: Utilisateur, p: Pointage, type_: str,
     if horodatage > maintenant_utc():
         raise ErreurMetier("Impossible de placer un badgeage dans le futur.")
     avant = instantane(p)
-    p.type = type_
     p.horodatage = horodatage
     p.modifie_par_id = acteur.id
     p.modifie_le = maintenant_utc()
