@@ -426,3 +426,13 @@ def test_libelles_du_suivi_global(client_de, db, donnees):
     db.commit()
     page = client_de("chef").get("/equipe?periode=12mois").text
     assert "Jours complets" in page and "Jours avec hors zone : 1" in page
+
+
+def test_bloc_aujourdhui_toujours_present(client_de, donnees):
+    """Le bloc existe même vide : badge.js le remplit juste après le badgeage (anomalie 9)."""
+    c = client_de("sal")
+    assert 'id="aujourdhui"' in c.get("/").text
+    c.post("/api/badger", json={"type": "entree"}, headers={"X-CSRF-Token": c.csrf})
+    page = c.get("/").text
+    bloc = page.split('id="aujourdhui"')[1]
+    assert "Arrivée :" in bloc and "Aujourd" in bloc
