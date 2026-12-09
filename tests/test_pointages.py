@@ -195,3 +195,26 @@ def test_alerte_repos_sur_la_ligne_de_la_premiere_arrivee():
     depart_seul, matin = journee.postes
     assert depart_seul.entree is None
     assert "repos" not in depart_seul.alertes and "repos" in matin.alertes
+
+
+def test_semaines_sans_badgeage_affichees(db, donnees):
+    from datetime import date as d
+    sal = donnees["sal"]
+    sal.cree_le = datetime(2026, 9, 1, tzinfo=timezone.utc)
+    db.commit()
+    s = syntheses(db, [sal], d(2026, 11, 1), d(2026, 11, 30))[0]
+    semaines = s.semaines()
+    assert [x["numero"] for x in semaines] == [44, 45, 46, 47, 48, 49]
+    assert all(x["duree"] == timedelta() for x in semaines)
+    assert semaines[2]["contrat"] == timedelta(hours=35)
+
+
+def test_semaines_vides_limitees_a_la_presence_du_salarie(db, donnees):
+    """Pas de semaine à 0 h avant la création du compte ni après la date de sortie."""
+    from datetime import date as d
+    sal = donnees["sal"]
+    sal.cree_le = datetime(2026, 11, 10, 9, tzinfo=timezone.utc)  # semaine 46
+    sal.date_sortie = d(2026, 11, 20)                              # semaine 47
+    db.commit()
+    s = syntheses(db, [sal], d(2026, 11, 1), d(2026, 11, 30))[0]
+    assert [x["numero"] for x in s.semaines()] == [46, 47]
