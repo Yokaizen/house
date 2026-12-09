@@ -31,12 +31,12 @@
     <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="retour" value="{{ retour }}">
     <div class="ligne-champs">
       <div class="champ"><label for="type">Type</label><select id="type" name="type"><option value="entree">Arrivée</option><option value="sortie">Départ</option></select></div>
-      <div class="champ"><label for="jour">Date</label><input type="date" id="jour" name="jour" max="{{ aujourdhui }}" required></div>
+      <div class="champ"><label for="jour">Date</label><input type="date" id="jour" name="jour" max="{{ aujourdhui }}" {% if date_min %}min="{{ date_min }}"{% endif %} required></div>
       <div class="champ"><label for="heure">Heure</label><input type="time" id="heure" name="heure" required></div>
     </div>
     <div class="champ"><label for="motif">Motif</label><input type="text" id="motif" name="motif" required minlength="3"></div>
     <button class="bouton">Ajouter</button>
-    <p class="discret">Le badgeage sera marqué « Correction » et tracé dans le journal d'audit.</p>
+    <p class="discret">Le badgeage sera marqué « Correction » et tracé dans le journal d'audit.{% if date_min %} Vous pouvez corriger le mois en cours et le mois précédent.{% endif %}</p>
   </form>
 </div>
 {% endif %}
