@@ -345,7 +345,7 @@ def peut_corriger(db: Session, acteur: Utilisateur, cible: Utilisateur) -> bool:
         if not acteur.encadrant or a_un_manager_actif(acteur):
             return False
         return acteur.role != "manager" or P.lire(db, "manager_peut_corriger")
-    if acteur.est_admin:
+    if acteur.vue_globale:  # administrateurs et RH : tous les salariés, sans limite de date
         return True
     return P.lire(db, "manager_peut_corriger") and cible.id in ids_equipe(db, acteur)
 
@@ -353,7 +353,7 @@ def peut_corriger(db: Session, acteur: Utilisateur, cible: Utilisateur) -> bool:
 def peut_valider(db: Session, acteur: Utilisateur, cible: Utilisateur) -> bool:
     if acteur.id == cible.id:
         return False  # personne ne valide ses propres saisies
-    if acteur.est_admin:
+    if acteur.vue_globale:
         return True
     return cible.id in ids_equipe(db, acteur)
 

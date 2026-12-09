@@ -118,7 +118,7 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
     lignes_legende = [
         ("Badge", "Badgeage réalisé en temps réel depuis l'application."),
         ("Saisie manuelle", "Déclaré a posteriori par le salarié (« J'ai oublié de badger »), avec motif."),
-        ("Correction", "Ajouté ou modifié par un manager ou un administrateur (tracé dans le journal d'audit)."),
+        ("Correction", "Ajouté ou modifié par un manager, un RH ou un administrateur (tracé dans le journal d'audit)."),
         ("Dans la zone", "Badgeage réalisé dans le périmètre d'un lieu autorisé (site ou domicile)."),
         ("Hors zone", "Badgeage réalisé en dehors de tout lieu autorisé."),
         ("Indéterminé", "Position trop imprécise pour conclure (fréquent sur ordinateur)."),

@@ -29,7 +29,7 @@ Le mot de passe est le même pour tous les comptes : **`Proximy2026`**
 | Identifiant | Rôle | Ce qu'il permet de voir |
 |---|---|---|
 | `ADMIN` | Administrateur | Tout, y compris l'administration |
-| `RH01` | RH | Vue globale en lecture seule |
+| `RH01` | RH | Vue globale, corrections, fiches salariés et import CSV |
 | `M001` | Manager (Sophie Lefèvre) | Son équipe : Lucas, Inès, Hugo |
 | `S001` | Salarié (Lucas Bernard) | Journée, télétravail autorisé, un oubli, des départs hors zone |
 | `S002` | Salariée (Inès Moreau) | Postes de nuit badgés depuis un ordinateur |

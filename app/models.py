@@ -31,7 +31,7 @@ def maintenant() -> datetime:
 
 # Valeurs autorisées (stockées en texte pour des migrations simples).
 ROLES = ("salarie", "manager", "rh", "admin")
-ROLE_LIBELLES = {"salarie": "Salarié", "manager": "Manager", "rh": "RH (lecture)", "admin": "Administrateur"}
+ROLE_LIBELLES = {"salarie": "Salarié", "manager": "Manager", "rh": "RH", "admin": "Administrateur"}
 
 TYPES_POINTAGE = ("entree", "sortie")
 SOURCES = ("badge", "manuel", "correction")

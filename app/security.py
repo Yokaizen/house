@@ -175,6 +175,8 @@ def exiger_role(*roles: str):
 
 exiger_admin = exiger_role("admin")
 exiger_vue_globale = exiger_role("admin", "rh")
+# Fiches salariés et import CSV : administrateurs et RH (gestionnaires de paie).
+exiger_gestion_salaries = exiger_role("admin", "rh")
 
 
 async def verifier_csrf(request: Request, sess: SessionAuth | None = Depends(session_courante)) -> None:

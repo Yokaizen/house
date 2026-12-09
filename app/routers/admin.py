@@ -9,7 +9,15 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import ROLES, Audit, Etablissement, Utilisateur
-from app.security import exiger_admin, fermer_toutes_sessions, hacher, mdp_temporaire, verifier_csrf
+from app.security import (
+    AccesRefuse,
+    exiger_admin,
+    exiger_gestion_salaries,
+    fermer_toutes_sessions,
+    hacher,
+    mdp_temporaire,
+    verifier_csrf,
+)
 from app.services import parametres as P
 from app.services.audit import instantane, journaliser
 from app.services.geocodage import adresse_texte, geocoder
@@ -26,7 +34,7 @@ TAILLE_MAX_CSV = 2 * 1024 * 1024
 
 @router.get("/utilisateurs")
 def liste_utilisateurs(request: Request, q: str = "", etablissement: str = "", role: str = "", statut: str = "actifs",
-                       u: Utilisateur = Depends(exiger_admin), db: Session = Depends(get_db)):
+                       u: Utilisateur = Depends(exiger_gestion_salaries), db: Session = Depends(get_db)):
     requete = select(Utilisateur).order_by(Utilisateur.nom, Utilisateur.prenom)
     if q.strip():
         m = f"%{q.strip()}%"
@@ -46,9 +54,24 @@ def liste_utilisateurs(request: Request, q: str = "", etablissement: str = "", r
                   f={"q": q, "etablissement": etablissement, "role": role, "statut": statut})
 
 
-def _contexte_formulaire(db: Session) -> dict:
+# Un RH gère les comptes salarié et manager. Les comptes RH et administrateur (dont le sien)
+# restent gérés par un administrateur : sinon un RH pourrait s'attribuer des droits, se donner
+# le télétravail ou se connecter à la place d'un autre RH après avoir réinitialisé son mot de passe.
+ROLES_GERES_PAR_RH = ("salarie", "manager")
+
+
+def _roles_attribuables(u: Utilisateur) -> tuple[str, ...]:
+    return ROLES if u.est_admin else ROLES_GERES_PAR_RH
+
+
+def _controler_cible_rh(u: Utilisateur, cible: Utilisateur | None) -> None:
+    if cible is not None and not u.est_admin and cible.role not in ROLES_GERES_PAR_RH:
+        raise AccesRefuse()
+
+
+def _contexte_formulaire(db: Session, u: Utilisateur) -> dict:
     return {
-        "ROLES": ROLES,
+        "ROLES": _roles_attribuables(u),
         "etablissements": db.scalars(select(Etablissement).order_by(Etablissement.nom)).all(),
         "managers": db.scalars(select(Utilisateur).where(Utilisateur.actif.is_(True))
                                .order_by(Utilisateur.nom, Utilisateur.prenom)).all(),
@@ -57,17 +80,19 @@ def _contexte_formulaire(db: Session) -> dict:
 
 
 @router.get("/utilisateurs/nouveau")
-def nouvel_utilisateur(request: Request, u: Utilisateur = Depends(exiger_admin), db: Session = Depends(get_db)):
-    return rendre(request, "admin/utilisateur.html", cible=None, **_contexte_formulaire(db))
+def nouvel_utilisateur(request: Request, u: Utilisateur = Depends(exiger_gestion_salaries),
+                       db: Session = Depends(get_db)):
+    return rendre(request, "admin/utilisateur.html", cible=None, **_contexte_formulaire(db, u))
 
 
 @router.get("/utilisateurs/{uid}")
-def fiche_utilisateur(uid: int, request: Request, u: Utilisateur = Depends(exiger_admin),
+def fiche_utilisateur(uid: int, request: Request, u: Utilisateur = Depends(exiger_gestion_salaries),
                       db: Session = Depends(get_db)):
     cible = db.get(Utilisateur, uid)
     if cible is None:
         raise HTTPException(404)
-    return rendre(request, "admin/utilisateur.html", cible=cible, **_contexte_formulaire(db))
+    _controler_cible_rh(u, cible)
+    return rendre(request, "admin/utilisateur.html", cible=cible, **_contexte_formulaire(db, u))
 
 
 def _texte(form, cle: str) -> str | None:
@@ -81,11 +106,12 @@ def _flottant(form, cle: str) -> float | None:
 
 
 @router.post("/utilisateurs/enregistrer", dependencies=[Depends(verifier_csrf)])
-async def enregistrer_utilisateur(request: Request, u: Utilisateur = Depends(exiger_admin),
+async def enregistrer_utilisateur(request: Request, u: Utilisateur = Depends(exiger_gestion_salaries),
                                   db: Session = Depends(get_db)):
     form = await request.form()
     uid = form.get("id")
     cible = db.get(Utilisateur, int(uid)) if uid and str(uid).isdigit() else None
+    _controler_cible_rh(u, cible)
     nouveau = cible is None
     erreurs: list[str] = []
 
@@ -94,6 +120,8 @@ async def enregistrer_utilisateur(request: Request, u: Utilisateur = Depends(exi
         erreurs.append("Matricule, nom et prénom sont obligatoires.")
     email = (_texte(form, "email") or "").lower() or None
     role = form.get("role") if form.get("role") in ROLES else "salarie"
+    if role not in _roles_attribuables(u):
+        erreurs.append("Seul un administrateur peut donner le rôle RH ou administrateur.")
     if matricule:
         q = select(Utilisateur).where(Utilisateur.matricule == matricule)
         if cible:
@@ -127,12 +155,12 @@ async def enregistrer_utilisateur(request: Request, u: Utilisateur = Depends(exi
     manager_id = int(form["manager_id"]) if (form.get("manager_id") or "").isdigit() else None
     if manager_id and cible and (manager_id == cible.id or _cree_un_cycle(db, cible.id, db.get(Utilisateur, manager_id))):
         erreurs.append("Ce lien hiérarchique créerait une boucle.")
-    if cible and cible.id == u.id and (role != "admin" or form.get("actif") != "on"):
+    if cible and cible.id == u.id and u.est_admin and (role != "admin" or form.get("actif") != "on"):
         erreurs.append("Vous ne pouvez pas retirer vos propres droits d'administrateur ni désactiver votre compte.")
 
     if erreurs:
         return rendre(request, "admin/utilisateur.html", statut=400, cible=cible, erreurs=erreurs,
-                      valeurs=dict(form), **_contexte_formulaire(db))
+                      valeurs=dict(form), **_contexte_formulaire(db, u))
 
     avant = None if nouveau else instantane(cible)
     mdp = None
@@ -171,11 +199,12 @@ async def enregistrer_utilisateur(request: Request, u: Utilisateur = Depends(exi
 
 
 @router.post("/utilisateurs/{uid}/reinitialiser", dependencies=[Depends(verifier_csrf)])
-def reinitialiser_mdp(uid: int, request: Request, u: Utilisateur = Depends(exiger_admin),
+def reinitialiser_mdp(uid: int, request: Request, u: Utilisateur = Depends(exiger_gestion_salaries),
                       db: Session = Depends(get_db)):
     cible = db.get(Utilisateur, uid)
     if cible is None:
         raise HTTPException(404)
+    _controler_cible_rh(u, cible)
     mdp = mdp_temporaire()
     cible.mot_de_passe_hash = hacher(mdp)
     cible.doit_changer_mdp = True
@@ -206,7 +235,7 @@ def supprimer_utilisateur(uid: int, confirmation: str = Form(""), u: Utilisateur
 
 
 @router.get("/api/geocoder")
-def api_geocoder(adresse: str, code_postal: str = "", u: Utilisateur = Depends(exiger_admin)):
+def api_geocoder(adresse: str, code_postal: str = "", u: Utilisateur = Depends(exiger_gestion_salaries)):
     r = geocoder(adresse, code_postal or None)
     if r is None:
         return {"trouve": False}
@@ -219,19 +248,19 @@ def api_geocoder(adresse: str, code_postal: str = "", u: Utilisateur = Depends(e
 # ---------------------------------------------------------------------------
 
 @router.get("/import")
-def page_import(request: Request, u: Utilisateur = Depends(exiger_admin)):
+def page_import(request: Request, u: Utilisateur = Depends(exiger_gestion_salaries)):
     return rendre(request, "admin/import.html", colonnes=COLONNES)
 
 
 @router.get("/import/modele.csv")
-def telecharger_modele(u: Utilisateur = Depends(exiger_admin)):
+def telecharger_modele(u: Utilisateur = Depends(exiger_gestion_salaries)):
     return Response("﻿" + modele_csv(), media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": 'attachment; filename="modele_import_utilisateurs.csv"'})
 
 
 @router.post("/import", dependencies=[Depends(verifier_csrf)])
 async def importer_csv(request: Request, fichier: UploadFile = File(...), geocoder_adresses: str | None = Form(None),
-                       u: Utilisateur = Depends(exiger_admin), db: Session = Depends(get_db)):
+                       u: Utilisateur = Depends(exiger_gestion_salaries), db: Session = Depends(get_db)):
     contenu = await fichier.read(TAILLE_MAX_CSV + 1)
     if len(contenu) > TAILLE_MAX_CSV:
         return rendre(request, "admin/import.html", statut=400, colonnes=COLONNES,

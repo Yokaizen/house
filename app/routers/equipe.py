@@ -169,7 +169,7 @@ def supprimer(pid: int, motif: str = Form(""), retour: str = Form(""),
 def _saisies_en_attente(db: Session, u: Utilisateur) -> list[Pointage]:
     requete = (select(Pointage).where(Pointage.statut_validation == "en_attente", Pointage.utilisateur_id != u.id)
                .order_by(Pointage.horodatage))
-    if not u.est_admin:
+    if not u.vue_globale:
         ids = ids_equipe(db, u)
         if not ids:
             return []

@@ -150,6 +150,8 @@ def _traiter_ligne(db: Session, ligne: dict, etablissements: dict, rapport: Rapp
     role = (ligne.get("role") or "salarie").lower().replace("é", "e")
     if role not in ROLES:
         raise ValueError(f"rôle « {ligne.get('role')} » inconnu (salarie, manager, rh, admin)")
+    if role in ("admin", "rh") and not acteur.est_admin:
+        raise ValueError(f"seul un administrateur peut donner le rôle {role}")
     email = (ligne.get("email") or "").lower() or None
     if email and "@" not in email:
         raise ValueError(f"e-mail « {email} » invalide")
@@ -176,6 +178,8 @@ def _traiter_ligne(db: Session, ligne: dict, etablissements: dict, rapport: Rapp
         if doublon := db.scalar(requete):
             raise ValueError(f"e-mail « {email} » déjà utilisé par {doublon.matricule}")
 
+    if u is not None and u.role in ("admin", "rh") and not acteur.est_admin:
+        raise ValueError(f"{matricule} est un compte {u.role} : seul un administrateur peut le modifier")
     nouveau = u is None
     avant = None if nouveau else instantane(u)
     if nouveau:

@@ -68,7 +68,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf }}"><button class="bouton secondaire">Réinitialiser le mot de passe</button></form>
     <a class="bouton secondaire" href="/equipe/{{ cible.id }}">Voir ses badgeages</a>
   </div>
-  {% if cible.id != moi.id %}
+  {% if cible.id != moi.id and moi.est_admin %}
   <details style="margin-top:18px"><summary class="discret">Supprimer définitivement</summary>
     <form method="post" action="/admin/utilisateurs/{{ cible.id }}/supprimer" class="actions" style="margin-top:10px">
       <input type="hidden" name="csrf_token" value="{{ csrf }}">
