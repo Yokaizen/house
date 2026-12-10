@@ -25,6 +25,8 @@
       <div class="champ"><label for="heure">Heure</label>
         <input type="time" id="heure" name="heure" value="{{ v.get('heure', '') }}" required></div>
     </div>
+    <p class="discret">Poste de nuit (arrivée le soir, départ le lendemain matin) : vous pouvez choisir la date de l'arrivée
+      ou celle du départ, le départ est automatiquement rattaché au lendemain.</p>
     <div class="champ"><label for="motif">Motif <span class="aide">Obligatoire. Exemple : téléphone déchargé, oubli.</span></label>
       <textarea id="motif" name="motif" required minlength="3" maxlength="1000">{{ v.get('motif', '') }}</textarea></div>
     <div class="actions"><button class="bouton principal" type="submit">Enregistrer la saisie</button><a class="bouton secondaire" href="/">Annuler</a></div>

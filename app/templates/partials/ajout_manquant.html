@@ -5,13 +5,13 @@
   <summary class="ajout">{{ 'Ajouter le départ' if type_manquant == 'sortie' else "Ajouter l'arrivée" }}</summary>
   <form method="post" action="/equipe/{{ s.utilisateur.id }}/ajout">
     <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="retour" value="{{ retour }}">
-    <input type="hidden" name="type" value="{{ type_manquant }}">
+    <input type="hidden" name="type" value="{{ type_manquant }}"><input type="hidden" name="reference" value="{{ present.id }}">
     <div class="ligne-champs">
       <div class="champ"><input type="date" name="jour" value="{{ present.horodatage|date_iso }}" max="{{ aujourd_hui().isoformat() }}" {% if date_min %}min="{{ date_min }}"{% endif %} required aria-label="Date"></div>
       <div class="champ"><input type="time" name="heure" required aria-label="Heure"></div>
     </div>
     <div class="champ"><input type="text" name="motif" placeholder="Motif (obligatoire)" required minlength="3"></div>
     <button class="bouton petit">{{ 'Ajouter le départ' if type_manquant == 'sortie' else "Ajouter l'arrivée" }}</button>
-    <p class="discret">{{ "L'arrivée" if type_manquant == 'sortie' else 'Le départ' }} de {{ present.horodatage|heure }} est conservé{{ 'e' if type_manquant == 'sortie' }}.{% if type_manquant == 'sortie' %} Pour un départ après minuit (poste de nuit), choisissez la date du lendemain.{% else %} Pour une arrivée la veille au soir (poste de nuit), choisissez la date de la veille.{% endif %}</p>
+    <p class="discret">{{ "L'arrivée" if type_manquant == 'sortie' else 'Le départ' }} de {{ present.horodatage|heure }} est conservé{{ 'e' if type_manquant == 'sortie' }}.{% if type_manquant == 'sortie' %} Poste de nuit : un départ plus tôt que l'arrivée est placé automatiquement au lendemain.{% else %} Poste de nuit : une arrivée plus tard que le départ est placée automatiquement la veille.{% endif %}</p>
   </form>
 </details>
