@@ -1,4 +1,6 @@
-{# Chiffres de la période. Variables : s ; durees (afficher les durées d'un cadre au forfait jours : vue RH). #}
+{# Chiffres de la période. Variables : s ; durees (afficher les durées d'un cadre au forfait jours : vue RH).
+   Les cumuls d'heures (durée badgée, théorique, écart) ne sont montrés qu'à l'encadrement, jamais à la
+   personne elle-même : cela pourrait être lu comme des heures supplémentaires à réclamer. #}
 {% if s.forfait %}
 <div class="grille" style="margin-bottom:18px">
   <div class="carte"><span class="sur-titre">Jours travaillés</span><span class="chiffre">{{ s.jours_badges }}</span>
@@ -9,6 +11,12 @@
   <div class="carte"><span class="sur-titre">Points de vigilance</span><span class="chiffre {{ 'alerte' if s.nb_alertes_graves }}">{{ s.nb_alertes_graves }}</span></div>
 </div>
 <p class="discret">Cadre au forfait jours : suivi en jours travaillés. Seul le repos quotidien insuffisant est signalé parmi les alertes de durée.</p>
+{% elif moi.id == s.utilisateur.id %}
+<div class="grille" style="margin-bottom:18px">
+  <div class="carte"><span class="sur-titre">Jours travaillés</span><span class="chiffre">{{ s.jours_travailles }}</span>
+    <span class="discret">Jours avec une arrivée et un départ</span></div>
+  <div class="carte"><span class="sur-titre">Points de vigilance</span><span class="chiffre {{ 'alerte' if s.nb_alertes_graves }}">{{ s.nb_alertes_graves }}</span></div>
+</div>
 {% else %}
 <div class="grille" style="margin-bottom:18px">
   <div class="carte"><span class="sur-titre">Durée badgée</span><span class="chiffre">{{ s.duree|duree }}</span></div>
