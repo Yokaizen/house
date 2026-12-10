@@ -204,9 +204,34 @@ def validation_semaine(db: Session, cible: Utilisateur, *jours: date) -> Validat
                                                      ValidationSemaine.lundi.in_(lundis)).limit(1))
 
 
+def _jours_touches(db: Session, cible: Utilisateur, regles: dict, retrait: Pointage | None = None,
+                   ajout: tuple[str, datetime] | None = None) -> set[date]:
+    """Jours dont un poste change si l'on retire ce badgeage et/ou ajoute celui-ci (type, horodatage).
+
+    Compare les postes avant et après : un ajout ou une suppression peut aussi ré-apparier des
+    badgeages voisins (poste de nuit, doublon) et modifier une journée d'une autre semaine."""
+    moments = ([vers_utc(retrait.horodatage)] if retrait else []) + ([ajout[1]] if ajout else [])
+    jours = [vers_local(m).date() for m in moments]
+    existants = db.scalars(
+        select(Pointage).where(Pointage.utilisateur_id == cible.id, Pointage.statut_validation != "refuse",
+                               Pointage.horodatage >= debut_jour_utc(min(jours) - timedelta(days=2)),
+                               Pointage.horodatage < debut_jour_utc(max(jours) + timedelta(days=3)))
+    ).all()
+    duree_max, maintenant = timedelta(hours=regles["duree_max_poste_h"]), maintenant_utc()
+
+    def postes(pointages):
+        return {(x.jour, frozenset(id(y) for y in x.pointages)) for x in apparier(pointages, duree_max, maintenant)}
+
+    apres = [x for x in existants if x is not retrait]
+    if ajout:
+        apres.append(Pointage(type=ajout[0], horodatage=ajout[1], statut_validation="valide"))
+    return {j for j, _ in postes(existants) ^ postes(apres)} | set(jours)
+
+
 def _controler_verrou(db: Session, acteur: Utilisateur, cible: Utilisateur, *jours: date) -> None:
-    """Une semaine validée par le manager est verrouillée, sauf pour les RH et les administrateurs."""
-    if acteur.vue_globale:
+    """Une semaine validée par le manager est verrouillée, sauf pour les RH et les administrateurs
+    qui corrigent les badgeages d'un autre (pas les leurs)."""
+    if acteur.vue_globale and acteur.id != cible.id:
         return
     v = validation_semaine(db, cible, *jours)
     if v:
@@ -295,8 +320,8 @@ def saisie_manuelle(db: Session, u: Utilisateur, type_: str, jour: date, heure: 
             f"La saisie manuelle est limitée aux {regles['saisie_manuelle_jours_max']} derniers jours. "
             "Contactez votre manager pour une date plus ancienne."
         )
-    jour_poste = _controler_coherence(db, u, type_, horodatage, regles)
-    _controler_verrou(db, u, u, jour, jour_poste)
+    _controler_coherence(db, u, type_, horodatage, regles)
+    _controler_verrou(db, u, u, *_jours_touches(db, u, regles, ajout=(type_, horodatage)))
     p = Pointage(
         utilisateur_id=u.id,
         type=type_,
@@ -344,8 +369,8 @@ def ajout_par_responsable(db: Session, acteur: Utilisateur, cible: Utilisateur, 
     _controler_date_correction(acteur, vers_local(horodatage).date())
     if horodatage > maintenant_utc():
         raise ErreurMetier("Impossible de saisir un badgeage dans le futur.")
-    jour_poste = _controler_coherence(db, cible, type_, horodatage, regles)
-    _controler_verrou(db, acteur, cible, vers_local(horodatage).date(), jour_poste)
+    _controler_coherence(db, cible, type_, horodatage, regles)
+    _controler_verrou(db, acteur, cible, *_jours_touches(db, cible, regles, ajout=(type_, horodatage)))
     p = Pointage(
         utilisateur_id=cible.id, type=type_, horodatage=horodatage, source="correction",
         zone_statut="non_applicable", motif=motif[:1000], statut_validation="valide",
@@ -378,9 +403,9 @@ def modifier_pointage(db: Session, acteur: Utilisateur, p: Pointage, type_: str 
     if horodatage > maintenant_utc():
         raise ErreurMetier("Impossible de placer un badgeage dans le futur.")
     regles = P.tous(db)
-    jour_poste = _controler_coherence(db, p.utilisateur, p.type, horodatage, regles, exclure=p)
-    _controler_verrou(db, acteur, p.utilisateur, vers_local(p.horodatage).date(), _jour_du_poste(db, p, regles),
-                      jour, jour_poste)
+    _controler_coherence(db, p.utilisateur, p.type, horodatage, regles, exclure=p)
+    _controler_verrou(db, acteur, p.utilisateur,
+                      *_jours_touches(db, p.utilisateur, regles, retrait=p, ajout=(p.type, horodatage)))
     avant = instantane(p)
     p.horodatage = horodatage
     p.modifie_par_id = acteur.id
@@ -395,7 +420,7 @@ def supprimer_pointage(db: Session, acteur: Utilisateur, p: Pointage, motif: str
     if len(motif) < 3:
         raise ErreurMetier("Le motif de la suppression est obligatoire.")
     _controler_date_correction(acteur, vers_local(p.horodatage).date())
-    _controler_verrou(db, acteur, p.utilisateur, vers_local(p.horodatage).date(), _jour_du_poste(db, p, P.tous(db)))
+    _controler_verrou(db, acteur, p.utilisateur, *_jours_touches(db, p.utilisateur, P.tous(db), retrait=p))
     avant = instantane(p)
     avant["motif_suppression"] = motif[:1000]
     journaliser(db, acteur, "suppression_pointage", "pointage", p.id, avant, None)
@@ -406,6 +431,9 @@ def supprimer_pointage(db: Session, acteur: Utilisateur, p: Pointage, motif: str
 def valider_saisie(db: Session, acteur: Utilisateur, p: Pointage, accepter: bool, commentaire: str = "") -> None:
     if p.statut_validation != "en_attente":
         raise ErreurMetier("Cette saisie a déjà été traitée.")
+    regles = P.tous(db)
+    _controler_verrou(db, acteur, p.utilisateur, _jour_du_poste(db, p, regles),
+                      *(_jours_touches(db, p.utilisateur, regles, retrait=p) if not accepter else ()))
     avant = instantane(p)
     p.statut_validation = "valide" if accepter else "refuse"
     p.valide_par_id = acteur.id

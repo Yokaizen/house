@@ -137,8 +137,9 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
         for lundi, e in sorted(etats.get(u.id, {}).items()):
             x = par_lundi.get(lundi)
             validation = e.detail() if e.badgeages or e.statut in ("validee", "sans_objet") else "Sans badgeage"
+            # Semaine coupée par le début ou la fin de la période : dates et durée de la partie exportée.
             semaines.append([
-                u.matricule, u.nom, u.prenom, lundi.isocalendar()[1], lundi, e.dimanche,
+                u.matricule, u.nom, u.prenom, lundi.isocalendar()[1], max(lundi, debut), min(e.dimanche, fin),
                 _h(x["duree"]) if x and durees else None,
                 None if s.forfait else _h(timedelta(hours=float(s.heures_contrat))),
                 x["jours"] if x else 0, validation,
@@ -168,7 +169,9 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
         ("6 / 7 jours d'affilée", "Repos hebdomadaire : 6e jour travaillé d'affilée (à surveiller), puis 7e jour et "
                                   "suivants (non respect). Un jour travaillé est un jour avec au moins un badgeage."),
         ("Semaines validées", "Semaines (avec badgeages) validées par le manager / semaines terminées. Une "
-                              "semaine validée est verrouillée. « Sans objet » : personne sans manager (CODIR)."),
+                              "semaine validée est verrouillée. « Sans objet » : personne sans manager (CODIR). "
+                              "Feuille Semaines : une semaine coupée par le début ou la fin de la période n'en "
+                              "montre que la partie exportée (dates Du / Au)."),
         ("Confidentialité", "Aucune position GPS n'est enregistrée : seul le résultat du contrôle l'est."),
     ]
     for i, (k, v) in enumerate(lignes_legende, 3):

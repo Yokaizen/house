@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Utilisateur, ValidationSemaine
@@ -54,7 +55,8 @@ class EtatSemaine:
         return self.libelle
 
 
-def charger_validations(db: Session, ids: list[int], debut: date, fin: date) -> dict[tuple[int, date], ValidationSemaine]:
+def charger_validations(db: Session, ids: list[int], debut: date,
+                        fin: date) -> dict[tuple[int, date], ValidationSemaine]:
     """Validations des semaines qui touchent la période [debut, fin], par (utilisateur, lundi)."""
     res: dict[tuple[int, date], ValidationSemaine] = {}
     for i in range(0, len(ids), 500):
@@ -113,7 +115,11 @@ def valider_semaine(db: Session, acteur: Utilisateur, cible: Utilisateur, lundi:
         raise ErreurMetier(f"{etat.bloquant} : la semaine ne peut pas encore être validée.")
     v = ValidationSemaine(utilisateur_id=cible.id, lundi=lundi, valide_par_id=acteur.id, valide_le=maintenant_utc())
     db.add(v)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:  # double clic : la même validation vient d'être enregistrée
+        db.rollback()
+        raise ErreurMetier("Cette semaine est déjà validée.") from None
     journaliser(db, acteur, "validation_semaine", "utilisateur", cible.id, None,
                 {"semaine_du": lundi.isoformat()})
     db.commit()
@@ -135,9 +141,12 @@ def annuler_validation(db: Session, acteur: Utilisateur, cible: Utilisateur, lun
     db.commit()
 
 
-def semaines_a_valider(db: Session, acteur: Utilisateur, equipe: list[Utilisateur]) -> list[tuple[Utilisateur, EtatSemaine]]:
-    """Semaines terminées récentes, avec des badgeages et pas encore validées, des personnes de l'équipe."""
-    cibles = [u for u in equipe if u.actif and peut_valider_semaine(db, acteur, u)]
+def semaines_a_valider(db: Session, acteur: Utilisateur,
+                       equipe: list[Utilisateur]) -> list[tuple[Utilisateur, EtatSemaine]]:
+    """Semaines terminées récentes, avec des badgeages et pas encore validées, des personnes de l'équipe
+    (equipe : résultat de ids_equipe pour l'acteur)."""
+    # equipe = les salariés de l'acteur (ids_equipe) : il peut valider leurs semaines, sauf « Pas de manager ».
+    cibles = [u for u in equipe if u.actif and not u.sans_manager and u.id != acteur.id]
     if not cibles:
         return []
     fin = lundi_de(aujourd_hui()) - timedelta(days=1)  # dernier dimanche

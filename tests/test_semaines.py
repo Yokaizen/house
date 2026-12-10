@@ -147,3 +147,30 @@ def test_exports_indiquent_la_validation(client_de, db, semaine):
     assert lignes["SAL01"]["Semaines validées"] == "1 / 1"
     detail = [r for r in wb["Détail"].iter_rows(min_row=5, values_only=True) if r[0] == "SAL01"]
     assert detail[0][8].startswith("Validée par Test Chef")
+
+
+def test_verrou_sur_ses_propres_badgeages_et_reappariement(client_de, db, semaine, horloge):
+    """Un RH ne modifie pas sa propre semaine validée ; une suppression qui ré-apparie un poste
+    d'une semaine validée est refusée au manager (relecture)."""
+    from app.services.pointages import saisie_manuelle, supprimer_pointage
+    rh, chef, sal = semaine["rh"], semaine["chef"], semaine["sal"]
+    rh.manager_id = chef.id
+    _poste(db, rh, LUNDI)
+    db.commit()
+    valider_semaine(db, chef, rh, LUNDI)
+    with pytest.raises(ErreurMetier, match="a été validée"):
+        saisie_manuelle(db, rh, "entree", LUNDI + timedelta(days=2), time(9), "Oubli")
+    # Dimanche 22 h (semaine 47) sans départ ; lundi 1 h (arrivée en double) et 6 h (semaine 48).
+    dimanche = LUNDI + timedelta(days=6)
+    db.add(Pointage(utilisateur_id=sal.id, type="entree", horodatage=local_vers_utc(dimanche, time(22)),
+                    zone_statut="dans_zone"))
+    double = Pointage(utilisateur_id=sal.id, type="entree", zone_statut="dans_zone",
+                      horodatage=local_vers_utc(dimanche + timedelta(days=1), time(1)))
+    db.add(double)
+    db.add(Pointage(utilisateur_id=sal.id, type="sortie", zone_statut="dans_zone",
+                    horodatage=local_vers_utc(dimanche + timedelta(days=1), time(6))))
+    db.commit()
+    valider_semaine(db, chef, sal, LUNDI)
+    with pytest.raises(ErreurMetier, match="a été validée"):
+        supprimer_pointage(db, chef, double, "Doublon")
+    supprimer_pointage(db, semaine["rh"], double, "Doublon")  # les RH le peuvent
