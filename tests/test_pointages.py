@@ -226,7 +226,7 @@ def test_lecture_et_affichage_des_heures_de_contrat():
     for texte in ("36h45", "36 h 45", "36H45", "36:45", "36,75", "36.75"):
         assert lire_heures(texte) == Decimal("36.75"), texte
     assert lire_heures("35") == Decimal("35") and lire_heures("24h30") == Decimal("24.50") and lire_heures("35h") == 35
-    for texte in ("", "  ", "abc", "36h75", "nan", "inf"):
+    for texte in ("", "  ", "abc", "36h75", "nan", "inf", "1e1", "1_0", "36,755"):
         assert lire_heures(texte) is None, texte
     assert format_contrat(Decimal("36.75")) == "36 h 45" and format_contrat(Decimal("35")) == "35 h 00"
     assert format_contrat(Decimal("24.5"), saisie=True) == "24h30"

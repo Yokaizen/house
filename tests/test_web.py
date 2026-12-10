@@ -702,6 +702,12 @@ def test_contrat_36h45_saisie_et_affichage(client_de, db, donnees):
     db.expire_all()
     assert float(db.get(Utilisateur, sal.id).heures_hebdo) == 24.5
     assert "24 h 30" in admin.get("/admin/utilisateurs").text
+    # Contrat qui ne tombe pas sur une minute ronde : inchangé si le champ n'est pas modifié.
+    sal.heures_hebdo = Decimal("20.01")
+    db.commit()
+    admin.post("/admin/utilisateurs/enregistrer", data={**base, "heures_hebdo": "20h01"})
+    db.expire_all()
+    assert db.get(Utilisateur, sal.id).heures_hebdo == Decimal("20.01")
     r = admin.post("/admin/utilisateurs/enregistrer", data={**base, "heures_hebdo": "36h75"})
     assert r.status_code == 400 and "36h45 ou 24h30" in r.text
     # Nouvelle fiche sans contrat saisi : 36 h 45.

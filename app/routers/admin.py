@@ -21,7 +21,7 @@ from app.services import parametres as P
 from app.services.audit import instantane, journaliser
 from app.services.geocodage import adresse_texte, geocoder
 from app.services.import_csv import COLONNES, _cree_un_cycle, importer, modele_csv
-from app.services.temps import lire_heures
+from app.services.temps import format_contrat, lire_heures
 from app.templating import rediriger, rendre
 
 router = APIRouter(prefix="/admin")
@@ -140,7 +140,11 @@ async def enregistrer_utilisateur(request: Request, u: Utilisateur = Depends(exi
     jours_forfait = None
     defaut = HEURES_PAR_STATUT.get(statut, HEURES_DEFAUT)
     # Saisie libre : 36h45, 36 h 45, 36:45 ou 36,75.
-    heures = lire_heures(form.get("heures_hebdo")) if (form.get("heures_hebdo") or "").strip() else defaut
+    saisie = (form.get("heures_hebdo") or "").strip()
+    if cible and cible.heures_hebdo and saisie == format_contrat(cible.heures_hebdo, saisie=True):
+        heures = cible.heures_hebdo  # champ inchangé : pas d'arrondi qui modifierait le contrat (ex. 20,01 h)
+    else:
+        heures = lire_heures(saisie) if saisie else defaut
     if heures is None or not 0 < heures <= 60:
         if not forfait:  # le contrat en heures est sans effet pour un forfait jours
             erreurs.append("Le contrat hebdomadaire doit être une durée entre 0 et 60 heures, "

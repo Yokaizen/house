@@ -107,6 +107,7 @@ def format_contrat(heures, saisie: bool = False) -> str:
     return texte.replace(" h ", "h") if saisie else texte
 
 
+_HEURES_DECIMALES = re.compile(r"^\d{1,2}(?:[.,]\d{1,2})?$")
 _HEURES_MINUTES = re.compile(r"^(\d{1,2})\s*(?:h|:)\s*(\d{1,2})?\s*(?:min)?$", re.IGNORECASE)
 
 
@@ -122,11 +123,12 @@ def lire_heures(texte: str | None) -> Decimal | None:
         if minutes >= 60:
             return None
         return (Decimal(int(m.group(1))) + Decimal(minutes) / 60).quantize(Decimal("0.01"))
+    if not _HEURES_DECIMALES.match(texte):  # « 36,75 » ou « 36.75 » (pas « 1e1 » ni « 1_0 »)
+        return None
     try:
-        valeur = Decimal(texte.replace(",", "."))
+        return Decimal(texte.replace(",", "."))
     except InvalidOperation:
         return None
-    return valeur if valeur.is_finite() else None
 
 
 def format_heure(dt: datetime | None) -> str:
