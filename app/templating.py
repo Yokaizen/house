@@ -15,6 +15,7 @@ from app.services.temps import (
     MOIS_COURTS,
     aujourd_hui,
     format_date,
+    format_contrat,
     format_duree,
     format_heure,
     format_heure_fr,
@@ -25,6 +26,8 @@ from app.services.temps import (
 templates = Jinja2Templates(directory="app/templates")
 env = templates.env
 env.filters["duree"] = format_duree
+env.filters["contrat"] = format_contrat
+env.filters["contrat_saisie"] = lambda h: format_contrat(h, saisie=True)
 env.filters["heure"] = format_heure_fr
 env.filters["heure_saisie"] = format_heure
 env.filters["date_fr"] = format_date

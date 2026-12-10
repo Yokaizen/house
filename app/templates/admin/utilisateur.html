@@ -35,8 +35,8 @@
     <div class="ligne-champs">
       <div class="champ"><label for="statut">Statut</label><select id="statut" name="statut">
         {% for code, lib in STATUTS.items() %}<option value="{{ code }}" {{ 'selected' if statut == code }}>{{ lib }}</option>{% endfor %}</select></div>
-      <div class="champ" id="champ-heures" {{ 'hidden' if statut == 'cadre_forfait' }}><label for="heures_hebdo">Contrat hebdomadaire (h)</label><input type="text" inputmode="decimal" id="heures_hebdo" name="heures_hebdo" value="{{ val('heures_hebdo', 35) }}">
-        <span class="aide">Prérempli selon le statut, modifiable (temps partiel).</span></div>
+      <div class="champ" id="champ-heures" {{ 'hidden' if statut == 'cadre_forfait' }}><label for="heures_hebdo">Contrat hebdomadaire</label><input type="text" placeholder="36h45" id="heures_hebdo" name="heures_hebdo" value="{{ v.heures_hebdo if 'heures_hebdo' in v else ((cible.heures_hebdo if cible and cible.heures_hebdo else HEURES_PAR_STATUT['employe'])|contrat_saisie) }}">
+        <span class="aide">Prérempli selon le statut, modifiable (temps partiel). Format 36h45.</span></div>
       <div class="champ" id="champ-jours" {{ 'hidden' if statut != 'cadre_forfait' }}><label for="jours_forfait">Nombre de jours du forfait</label><input type="number" id="jours_forfait" name="jours_forfait" min="1" max="366" value="{{ val('jours_forfait', JOURS_FORFAIT_DEFAUT) }}">
         <span class="aide">{{ JOURS_FORFAIT_DEFAUT }} par défaut, modifiable (forfait réduit).</span></div>
     </div>
@@ -96,13 +96,24 @@
 {% block scripts %}
 <script>
 (function () {
-  // Statut : préremplit le contrat (35 h ou 36 h 45) ou affiche le nombre de jours du forfait.
+  // Statut : préremplit le contrat (36h45) ou affiche le nombre de jours du forfait.
   // Un contrat déjà personnalisé (temps partiel, par exemple 28 h) n'est pas écrasé.
   var HEURES = {{ HEURES_PAR_STATUT|tojson }}, JOURS = {{ JOURS_FORFAIT_DEFAUT|tojson }};
   var statut = document.getElementById("statut"), heures = document.getElementById("heures_hebdo"),
       jours = document.getElementById("jours_forfait");
+  // Heures saisies « 36h45 », « 36:45 » ou « 36,75 » → 36.75 (NaN si illisible).
+  function lireHeures(texte) {
+    var t = String(texte).trim(), m = t.match(/^(\d{1,2})\s*[h:]\s*(\d{1,2})?$/i);
+    if (m) { return parseInt(m[1], 10) + (m[2] ? parseInt(m[2], 10) : 0) / 60; }
+    return parseFloat(t.replace(",", "."));
+  }
+  function enHeuresMinutes(h) {
+    var minutes = Math.round(h * 60), mm = minutes % 60;
+    return Math.floor(minutes / 60) + "h" + (mm < 10 ? "0" : "") + mm;
+  }
   function valeurParDefaut(texte) {
-    var v = parseFloat(String(texte).replace(",", ".").trim());
+    if (!String(texte).trim()) { return true; }
+    var v = lireHeures(texte);
     if (isNaN(v)) { return true; }
     for (var code in HEURES) { if (HEURES[code] === v) { return true; } }
     return false;
@@ -112,7 +123,7 @@
     document.getElementById("champ-heures").hidden = forfait;
     document.getElementById("champ-jours").hidden = !forfait;
     if (forfait) { if (!jours.value) { jours.value = JOURS; } }
-    else if (valeurParDefaut(heures.value)) { heures.value = String(HEURES[statut.value]).replace(".", ","); }
+    else if (valeurParDefaut(heures.value)) { heures.value = enHeuresMinutes(HEURES[statut.value]); }
   });
 })();
 </script>

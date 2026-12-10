@@ -59,7 +59,7 @@ Pour tester plusieurs rôles en même temps, ouvrez une fenêtre de navigation p
 
 **En tant que RH** (`RH01`)
 - [ ] Ouvrir Camille : les jours travaillés et la durée badgée (indicative) sont visibles.
-- [ ] Administration › Utilisateurs : changer le statut d'un salarié (le contrat se préremplit : 35 h, 36 h 45 ou 218 jours).
+- [ ] Administration › Utilisateurs : changer le statut d'un salarié (le contrat se préremplit : 36h45 ou 218 jours ; il s'affiche en heures et minutes, et se saisit 36h45, 36:45 ou 36,75).
 - [ ] Vérifier que les Paramètres et les Établissements ne sont pas accessibles.
 - [ ] Suivi global › « Exporter les heures de nuit » sur le mois précédent : les postes de nuit d'Inès y figurent.
 

@@ -465,7 +465,7 @@ def test_mes_badgeages_affiche_les_semaines_vides(client_de, donnees, db):
     assert " h " not in ligne  # pas de cumul pour le salarié lui-même
     page = client_de("chef").get(f"/equipe/{donnees['sal'].id}?periode=perso&debut=2026-11-01&fin=2026-11-30").text
     ligne = page.split("Semaine 46</td>")[1].split("</tr>")[0]
-    assert "0 h 00" in ligne and "Contrat 35 h 00" in ligne
+    assert "0 h 00" in ligne and "Contrat 36 h 45" in ligne
 
 
 def test_statut_du_salarie_fiche_et_import(client_de, db, donnees):
@@ -557,7 +557,7 @@ def test_statut_conserve_et_contrat_personnalise_protege(client_de, db, donnees)
     # Changement de statut sans toucher au contrat par défaut : il suit le statut.
     assert _fiche(admin, sal, statut="employe").status_code == 303
     db.expire_all()
-    assert float(db.get(Utilisateur, sal.id).heures_hebdo) == 35
+    assert float(db.get(Utilisateur, sal.id).heures_hebdo) == 36.75
     # Temps partiel : le contrat de 28 h n'est pas écrasé par un changement de statut.
     assert _fiche(admin, sal, statut="employe", heures_hebdo="28").status_code == 303
     assert _fiche(admin, sal, statut="agent_maitrise", heures_hebdo="28").status_code == 303
@@ -688,3 +688,30 @@ def test_cumuls_reserves_a_l_encadrement(client_de, db, donnees):
     ligne_rh = suivi.split("RH01")[1].split("</tr>")[0]
     ligne_sal = suivi.split("SAL01")[1].split("</tr>")[0]
     assert "7 h 13" not in ligne_rh and "7 h 13" in ligne_sal
+
+
+def test_contrat_36h45_saisie_et_affichage(client_de, db, donnees):
+    admin, sal = client_de("admin"), donnees["sal"]
+    assert float(db.get(Utilisateur, sal.id).heures_hebdo) == 36.75  # nouvelle valeur par défaut
+    page = admin.get(f"/admin/utilisateurs/{sal.id}").text
+    assert 'value="36h45"' in page
+    base = {"csrf_token": admin.csrf, "id": sal.id, "matricule": sal.matricule, "nom": sal.nom, "prenom": sal.prenom,
+            "role": "salarie", "statut": "employe", "actif": "on", "manager_id": donnees["chef"].id}
+    r = admin.post("/admin/utilisateurs/enregistrer", data={**base, "heures_hebdo": "24h30"}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    db.expire_all()
+    assert float(db.get(Utilisateur, sal.id).heures_hebdo) == 24.5
+    assert "24 h 30" in admin.get("/admin/utilisateurs").text
+    r = admin.post("/admin/utilisateurs/enregistrer", data={**base, "heures_hebdo": "36h75"})
+    assert r.status_code == 400 and "36h45 ou 24h30" in r.text
+    # Nouvelle fiche sans contrat saisi : 36 h 45.
+    r = admin.post("/admin/utilisateurs/enregistrer", data={
+        "csrf_token": admin.csrf, "matricule": "E001", "nom": "Neuf", "prenom": "Noé", "role": "salarie",
+        "statut": "employe", "heures_hebdo": "", "actif": "on"}, follow_redirects=False)
+    assert r.status_code in (200, 303), r.text
+    assert float(db.query(Utilisateur).filter_by(matricule="E001").one().heures_hebdo) == 36.75
+    # Import CSV au format heures et minutes.
+    csv = "matricule;nom;prenom;statut;heures_hebdo\nE002;Imp;Ivy;employe;28h45\nE003;Imp;Ian;employe;\n".encode()
+    admin.post("/admin/import", data={"csrf_token": admin.csrf}, files={"fichier": ("u.csv", csv, "text/csv")})
+    par = {x.matricule: x for x in db.query(Utilisateur).filter(Utilisateur.matricule.in_(["E002", "E003"]))}
+    assert float(par["E002"].heures_hebdo) == 28.75 and float(par["E003"].heures_hebdo) == 36.75

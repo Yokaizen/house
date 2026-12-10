@@ -1,5 +1,7 @@
 """Fuseau horaire, jours fériés et formatage des durées."""
+import re
 from datetime import date, datetime, time, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from zoneinfo import ZoneInfo
 
@@ -95,6 +97,36 @@ def format_duree(td: timedelta | float | None, signe: bool = False) -> str:
         prefixe = "+"
     h, m = divmod(minutes, 60)
     return f"{prefixe}{h} h {m:02d}"
+
+
+def format_contrat(heures, saisie: bool = False) -> str:
+    """Contrat hebdomadaire en heures et minutes : « 36 h 45 » (« 36h45 » dans un champ de saisie)."""
+    if heures is None or heures == "":
+        return ""
+    texte = format_duree(float(heures))
+    return texte.replace(" h ", "h") if saisie else texte
+
+
+_HEURES_MINUTES = re.compile(r"^(\d{1,2})\s*(?:h|:)\s*(\d{1,2})?\s*(?:min)?$", re.IGNORECASE)
+
+
+def lire_heures(texte: str | None) -> Decimal | None:
+    """Lit un nombre d'heures saisi « 36h45 », « 36 h 45 », « 36:45 », « 36,75 » ou « 36 ».
+    Renvoie des heures décimales (36.75), ou None si le texte est vide ou illisible."""
+    texte = (texte or "").strip()
+    if not texte:
+        return None
+    m = _HEURES_MINUTES.match(texte)
+    if m:
+        minutes = int(m.group(2) or 0)
+        if minutes >= 60:
+            return None
+        return (Decimal(int(m.group(1))) + Decimal(minutes) / 60).quantize(Decimal("0.01"))
+    try:
+        valeur = Decimal(texte.replace(",", "."))
+    except InvalidOperation:
+        return None
+    return valeur if valeur.is_finite() else None
 
 
 def format_heure(dt: datetime | None) -> str:

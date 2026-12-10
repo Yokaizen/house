@@ -32,13 +32,13 @@ AGENCES = [
 
 # matricule, nom, prénom, rôle, agence, matricule du manager, contrat, télétravail
 UTILISATEURS = [
-    ("ADMIN", "Démo", "Admin", "admin", None, None, "35", False),
-    ("RH01", "Démo", "Rh", "rh", None, None, "35", False),
-    ("M001", "Lefèvre", "Sophie", "manager", "STAINS", None, "35", False),
-    ("S001", "Bernard", "Lucas", "salarie", "STAINS", "M001", "35", True),
-    ("S002", "Moreau", "Inès", "salarie", "STAINS", "M001", "35", False),
+    ("ADMIN", "Démo", "Admin", "admin", None, None, "36.75", False),
+    ("RH01", "Démo", "Rh", "rh", None, None, "36.75", False),
+    ("M001", "Lefèvre", "Sophie", "manager", "STAINS", None, "36.75", False),
+    ("S001", "Bernard", "Lucas", "salarie", "STAINS", "M001", "36.75", True),
+    ("S002", "Moreau", "Inès", "salarie", "STAINS", "M001", "36.75", False),
     ("S003", "Garcia", "Hugo", "salarie", "STAINS", "M001", "24.5", False),
-    ("S004", "Roux", "Chloé", "salarie", "CRETEIL", None, "35", False),
+    ("S004", "Roux", "Chloé", "salarie", "CRETEIL", None, "36.75", False),
     ("S005", "Fontaine", "Camille", "salarie", "STAINS", "M001", "36.75", False),
 ]
 # Statuts de démonstration (les autres comptes sont « Employé »).
@@ -75,8 +75,6 @@ def charger(db: Session) -> None:
         u[mat] = x
     for mat, (statut, jours) in STATUTS_DEMO.items():
         u[mat].statut, u[mat].jours_forfait = statut, jours
-        if statut == "cadre":
-            u[mat].heures_hebdo = Decimal("36.75")
     # Sophie, manager de l'agence, n'a pas de manager dans l'outil (comme les membres du CODIR).
     u["M001"].sans_manager = True
     # Domicile de démonstration de Lucas (télétravail), à 2 km de l'agence de Stains.

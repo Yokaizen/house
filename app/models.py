@@ -40,7 +40,9 @@ STATUTS = {
     "cadre": "Cadre hors forfait",
     "cadre_forfait": "Cadre au forfait jours",
 }
-HEURES_PAR_STATUT = {"employe": Decimal("35"), "agent_maitrise": Decimal("36.75"), "cadre": Decimal("36.75")}
+# Depuis le 2026-12-10, tous les statuts à l'horaire sont à 36 h 45 (employés compris).
+HEURES_PAR_STATUT = {"employe": Decimal("36.75"), "agent_maitrise": Decimal("36.75"), "cadre": Decimal("36.75")}
+HEURES_DEFAUT = Decimal("36.75")
 JOURS_FORFAIT_DEFAUT = 218
 ROLE_LIBELLES = {"salarie": "Salarié", "manager": "Manager", "rh": "RH", "admin": "Administrateur"}
 
@@ -95,7 +97,7 @@ class Utilisateur(Base):
     # « Pas de manager » choisi volontairement (membres du CODIR), à distinguer d'un manager
     # pas encore renseigné. Toujours faux quand manager_id est renseigné.
     sans_manager: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
-    heures_hebdo: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("35"))
+    heures_hebdo: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=HEURES_DEFAUT)
     statut: Mapped[str] = mapped_column(String(20), default="employe", server_default="employe")
     jours_forfait: Mapped[int | None] = mapped_column(Integer)  # cadres au forfait jours uniquement
 
