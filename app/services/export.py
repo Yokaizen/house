@@ -138,6 +138,8 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
         ("Hors zone", "Badgeage réalisé en dehors de tout lieu autorisé."),
         ("Indéterminé", "Position trop imprécise pour conclure (fréquent sur ordinateur)."),
         ("Position refusée", "Le navigateur n'a pas transmis de position."),
+        ("6 / 7 jours d'affilée", "Repos hebdomadaire : 6e jour travaillé d'affilée (à surveiller), puis 7e jour et "
+                                  "suivants (non respect). Un jour travaillé est un jour avec au moins un badgeage."),
         ("Confidentialité", "Aucune position GPS n'est enregistrée : seul le résultat du contrôle l'est."),
     ]
     for i, (k, v) in enumerate(lignes_legende, 3):

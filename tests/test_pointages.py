@@ -230,3 +230,44 @@ def test_lecture_et_affichage_des_heures_de_contrat():
         assert lire_heures(texte) is None, texte
     assert format_contrat(Decimal("36.75")) == "36 h 45" and format_contrat(Decimal("35")) == "35 h 00"
     assert format_contrat(Decimal("24.5"), saisie=True) == "24h30"
+
+
+def test_alertes_jours_travailles_d_affilee(db, donnees):
+    """6e jour d'affilée : orange ; 7e et suivants : rouge. Le décompte ne s'arrête pas au dimanche
+    et tient compte des jours qui précèdent la période affichée."""
+    from app.services.pointages import ALERTES_GRAVES, ALERTES_ORANGE
+    sal = donnees["sal"]
+    mercredi = date(2026, 3, 4)
+    for i in range(8):  # du mercredi au mercredi suivant
+        j = mercredi + timedelta(days=i)
+        db.add_all([Pointage(utilisateur_id=sal.id, type="entree", horodatage=local_vers_utc(j, time(9))),
+                    Pointage(utilisateur_id=sal.id, type="sortie", horodatage=local_vers_utc(j, time(12)))])
+    # Après un jour de repos, le décompte repart à 1.
+    j = mercredi + timedelta(days=9)
+    db.add_all([Pointage(utilisateur_id=sal.id, type="entree", horodatage=local_vers_utc(j, time(9))),
+                Pointage(utilisateur_id=sal.id, type="sortie", horodatage=local_vers_utc(j, time(12)))])
+    db.commit()
+    # Période qui commence le lundi : les jours d'avant (mercredi → dimanche) comptent quand même.
+    lundi = date(2026, 3, 9)
+    s = syntheses(db, [sal], lundi, lundi + timedelta(days=6))[0]
+    rangs = {j: s.journees[j].jours_affilee for j in sorted(s.journees) if j >= mercredi}
+    assert list(rangs.values()) == [1, 2, 3, 4, 5, 6, 7, 8, 1]
+    alertes = {j: [a for a in s.journees[j].alertes if a.startswith("jours_")] for j in s.journees}
+    assert alertes[date(2026, 3, 9)] == ["jours_6"]
+    assert alertes[date(2026, 3, 10)] == ["jours_7"] and alertes[date(2026, 3, 11)] == ["jours_7"]
+    assert alertes[date(2026, 3, 13)] == []
+    assert "jours_6" in ALERTES_ORANGE and {"jours_6", "jours_7", "repos"} <= ALERTES_GRAVES
+    assert s.compte_alertes()["jours_7"] == 2
+
+
+def test_jours_d_affilee_aussi_pour_le_forfait_jours(db, donnees):
+    sal = donnees["sal"]
+    sal.statut = "cadre_forfait"
+    lundi = date(2026, 3, 2)
+    for i in range(7):
+        j = lundi + timedelta(days=i)
+        db.add_all([Pointage(utilisateur_id=sal.id, type="entree", horodatage=local_vers_utc(j, time(9))),
+                    Pointage(utilisateur_id=sal.id, type="sortie", horodatage=local_vers_utc(j, time(12)))])
+    db.commit()
+    s = syntheses(db, [sal], lundi, lundi + timedelta(days=6))[0]
+    assert "jours_7" in s.journees[lundi + timedelta(days=6)].alertes

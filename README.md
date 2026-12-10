@@ -15,13 +15,13 @@ Application web de badgeage des arrivées et départs des salariés, avec contr�
 **Manager**
 - Vue de son équipe (N-1, ou N-2 en option) sur la période en cours, un mois, 3, 6 ou 12 mois, ou une période libre, avec ventilation par mois.
 - Choix de l'affichage : totaux, heures par semaine ou heures par jour (31 jours au plus). Pour un cadre au forfait jours, seuls les jours travaillés apparaissent, sans durée.
-- Durée badgée, durée théorique, écart (visibles par l'encadrement seulement : chacun ne voit, pour lui-même, que la durée de chaque journée), points de vigilance : départ ou arrivée non badgés, durée journalière, amplitude, repos quotidien, durée hebdomadaire, hors zone.
+- Durée badgée, durée théorique, écart (visibles par l'encadrement seulement : chacun ne voit, pour lui-même, que la durée de chaque journée), points de vigilance : départ ou arrivée non badgés, durée journalière, amplitude, repos quotidien (rouge), 6 jours travaillés d'affilée (orange) et 7 jours ou plus (rouge), durée hebdomadaire, hors zone.
 - Correction, ajout et suppression de badgeages avec motif obligatoire, tracés dans le journal d'audit.
 - Validation des saisies manuelles : prête, désactivée par défaut (paramètre).
 
 **Manager** : un manager, « Pas de manager » (membres du CODIR, choix volontaire ; `AUCUN` dans l'import CSV) ou non renseigné (« – »).
 
-**Statut du salarié** : Employé, Agent de maîtrise ou Cadre hors forfait (36 h 45 préremplies ; les employés à 35 h passent à 36 h 45 lors de la mise à jour), Cadre au forfait jours (218 jours). Les cadres au forfait jours sont suivis en jours travaillés, sans durée affichée pour eux-mêmes ni pour leur manager (visible pour les RH), avec la seule alerte de repos quotidien parmi les alertes de durée. Les contrats s'affichent en heures et minutes (36 h 45) et se saisissent 36h45, 36:45 ou 36,75. Après la mise à jour, tous les comptes existants sont « Employé » : les RH doivent ensuite indiquer le bon statut de chacun (fiche salarié ou import CSV avec la colonne `statut`).
+**Statut du salarié** : Employé, Agent de maîtrise ou Cadre hors forfait (36 h 45 préremplies ; les employés à 35 h passent à 36 h 45 lors de la mise à jour), Cadre au forfait jours (218 jours). Les cadres au forfait jours sont suivis en jours travaillés, sans durée affichée pour eux-mêmes ni pour leur manager (visible pour les RH), avec pour seules alertes de durée celles du repos (quotidien et jours d'affilée). Les contrats s'affichent en heures et minutes (36 h 45) et se saisissent 36h45, 36:45 ou 36,75. Après la mise à jour, tous les comptes existants sont « Employé » : les RH doivent ensuite indiquer le bon statut de chacun (fiche salarié ou import CSV avec la colonne `statut`).
 
 **RH (gestionnaires de paie) et administrateur**
 - Vue globale filtrable par établissement, manager et nom, avec export Excel (synthèse, détail, légende).
