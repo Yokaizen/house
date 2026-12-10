@@ -146,7 +146,7 @@ def test_export_excel(client_de, donnees):
     r = admin.get("/equipe/export.xlsx?periode=3mois")
     assert r.status_code == 200
     wb = load_workbook(BytesIO(r.content))
-    assert wb.sheetnames == ["Synthèse", "Détail", "Légende"]
+    assert wb.sheetnames == ["Synthèse", "Détail", "Semaines", "Légende"]
     entetes = [c.value for c in wb["Synthèse"][4]]
     assert "Jours complets" in entetes and "Jours avec hors zone" in entetes
     assert "Jours travaillés" not in entetes and "Hors zone" not in entetes

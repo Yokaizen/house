@@ -12,6 +12,15 @@ from app.security import AccesRefuse, exiger_vue_globale, utilisateur_connecte, 
 from app.services import parametres as P
 from app.services.export import exporter_excel
 from app.services.nuit import exporter_heures_nuit
+from app.services.semaines import (
+    SEMAINES_A_VALIDER,
+    annuler_validation,
+    charger_validations,
+    etats_semaines,
+    peut_valider_semaine,
+    semaines_a_valider,
+    valider_semaine,
+)
 from app.services.pointages import (
     ErreurMetier,
     ajout_par_responsable,
@@ -100,14 +109,22 @@ def suivi(request: Request, u: Utilisateur = Depends(utilisateur_connecte), db: 
         select(Utilisateur).where(Utilisateur.id.in_(select(Utilisateur.manager_id).where(
             Utilisateur.manager_id.is_not(None)))).order_by(Utilisateur.nom)).all() if u.vue_globale else []
     en_attente = _saisies_en_attente(db, u)
+    equipe = _equipe_directe(db, u)
     colonnes, message_vue = _colonnes(f)
     precedent = ajouter_mois(aujourd_hui().year, aujourd_hui().month, -1)
     return rendre(request, "equipe/suivi.html", f=f, lignes=lignes, mois_nuit="%d-%02d" % precedent,
                   mois=mois if len(mois) > 1 and f["vue"] == "totaux" else [],
                   VUES=VUES, colonnes=colonnes, message_vue=message_vue,
                   PERIODES=PERIODES, managers=managers, nb_en_attente=len(en_attente),
+                  nb_semaines_a_valider=len(semaines_a_valider(db, u, equipe)),
                   etablissements=db.scalars(select(Etablissement).order_by(Etablissement.nom)).all(),
                   requete=request.url.query)
+
+
+def _etats(db: Session, lignes: list, debut: date, fin: date) -> dict:
+    """Validation des semaines de chaque ligne d'export, par identifiant puis par lundi."""
+    validations = charger_validations(db, [s.utilisateur.id for s in lignes], debut, fin)
+    return {s.utilisateur.id: etats_semaines(s, validations) for s in lignes}
 
 
 @router.get("/equipe/export.xlsx")
@@ -117,7 +134,7 @@ def export(request: Request, u: Utilisateur = Depends(utilisateur_connecte), db:
     if f["alertes"]:
         lignes = [s for s in lignes if s.nb_alertes_graves]
     flux = exporter_excel(lignes, f["debut"], f["fin"], mois_entre(f["debut"], f["fin"]),
-                          durees_forfait=u.vue_globale)
+                          durees_forfait=u.vue_globale, etats=_etats(db, lignes, f["debut"], f["fin"]))
     nom = f"badgeages_{f['debut']:%Y%m%d}_{f['fin']:%Y%m%d}.xlsx"
     return StreamingResponse(flux, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                              headers={"Content-Disposition": f'attachment; filename="{nom}"'})
@@ -139,7 +156,8 @@ def export_heures_nuit(request: Request, mois: str = "", u: Utilisateur = Depend
                  if not x.forfait_jours]
     regles = P.tous(db)
     lignes = [s for s in syntheses(db, concernes, debut, fin) if s.utilisateur.actif or s.journees_periode]
-    flux = exporter_heures_nuit(lignes, annee, m, fin, regles["heures_nuit_debut"], regles["heures_nuit_fin"])
+    flux = exporter_heures_nuit(lignes, annee, m, fin, regles["heures_nuit_debut"], regles["heures_nuit_fin"],
+                                etats=_etats(db, lignes, debut, fin))
     nom = f"heures_de_nuit_{annee}_{m:02d}.xlsx"
     return StreamingResponse(flux, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                              headers={"Content-Disposition": f'attachment; filename="{nom}"'})
@@ -160,7 +178,9 @@ def detail(uid: int, request: Request, u: Utilisateur = Depends(utilisateur_conn
     cible = _cible(db, u, uid)
     f = _filtres(request)
     s = syntheses(db, [cible], f["debut"], f["fin"])[0]
+    etats = etats_semaines(s, charger_validations(db, [cible.id], f["debut"], f["fin"]))
     return rendre(request, "equipe/detail.html", cible=cible, s=s, f=f, jours=journees_en_liste(s),
+                  etats=etats, valider_semaines=peut_valider_semaine(db, u, cible),
                   durees=(u.vue_globale and u.id != cible.id) or not cible.forfait_jours,
                   PERIODES=PERIODES, corriger=peut_corriger(db, u, cible), valider=peut_valider(db, u, cible),
                   retour=request.url.query, aujourdhui=aujourd_hui().isoformat(),
@@ -232,10 +252,42 @@ def _saisies_en_attente(db: Session, u: Utilisateur) -> list[Pointage]:
     return list(db.scalars(requete))
 
 
+def _equipe_directe(db: Session, u: Utilisateur) -> list[Utilisateur]:
+    """Salariés dont u valide les semaines (son équipe, selon le paramètre de visibilité)."""
+    ids = ids_equipe(db, u)
+    return list(db.scalars(select(Utilisateur).where(Utilisateur.id.in_(ids)))) if ids else []
+
+
 @router.get("/validations")
 def validations(request: Request, u: Utilisateur = Depends(utilisateur_connecte), db: Session = Depends(get_db)):
+    equipe = _equipe_directe(db, u)
     return rendre(request, "equipe/validations.html", saisies=_saisies_en_attente(db, u),
-                  actif=P.lire(db, "validation_manager"))
+                  actif=P.lire(db, "validation_manager"), semaines=semaines_a_valider(db, u, equipe),
+                  nb_semaines=SEMAINES_A_VALIDER)
+
+
+@router.post("/equipe/{uid}/semaines/{lundi}/valider", dependencies=[Depends(verifier_csrf)])
+def valider_une_semaine(uid: int, lundi: date, retour: str = Form(""), u: Utilisateur = Depends(utilisateur_connecte),
+                        db: Session = Depends(get_db)):
+    cible = _cible(db, u, uid)
+    url = retour if retour.startswith("/") and not retour.startswith("//") else _retour(uid, retour)
+    try:
+        valider_semaine(db, u, cible, lundi)
+    except ErreurMetier as e:
+        return rediriger(url, str(e), "erreur")
+    return rediriger(url, f"Semaine du {format_date(lundi)} de {cible.nom_complet} validée.")
+
+
+@router.post("/equipe/{uid}/semaines/{lundi}/annuler", dependencies=[Depends(verifier_csrf)])
+def annuler_une_semaine(uid: int, lundi: date, retour: str = Form(""), u: Utilisateur = Depends(exiger_vue_globale),
+                        db: Session = Depends(get_db)):
+    cible = _cible(db, u, uid)
+    try:
+        annuler_validation(db, u, cible, lundi)
+    except ErreurMetier as e:
+        return rediriger(_retour(uid, retour), str(e), "erreur")
+    return rediriger(_retour(uid, retour), f"Validation de la semaine du {format_date(lundi)} annulée : "
+                                           "la semaine peut de nouveau être corrigée.")
 
 
 @router.post("/pointages/{pid}/valider", dependencies=[Depends(verifier_csrf)])

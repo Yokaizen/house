@@ -8,7 +8,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import HEURES_DEFAUT, Etablissement, Pointage, Utilisateur
+from app.models import HEURES_DEFAUT, Etablissement, Pointage, Utilisateur, ValidationSemaine
 from app.services import parametres as P
 from app.services.audit import journaliser, instantane
 from app.services.geo import Lieu, evaluer_zone, type_du_lieu
@@ -19,6 +19,7 @@ from app.services.temps import (
     format_date,
     format_heure_fr,
     jours_ouvres,
+    lundi_de,
     local_vers_utc,
     maintenant_utc,
     vers_local,
@@ -138,7 +139,7 @@ def _controler_type(type_: str) -> None:
 
 
 def _controler_coherence(db: Session, cible: Utilisateur, type_: str, horodatage: datetime, regles: dict,
-                         exclure: Pointage | None = None) -> None:
+                         exclure: Pointage | None = None) -> date:
     """Refuse un badgeage ajouté à la main qui rendrait la journée incohérente :
     doublon exact, départ avant l'arrivée du même jour, journée déjà complète
     (même limite d'arrivées par jour que le bouton de badgeage)."""
@@ -178,6 +179,41 @@ def _controler_coherence(db: Session, cible: Utilisateur, type_: str, horodatage
             f"La journée du {format_date(poste.jour)} est déjà complète : {maximum} arrivée(s) et "
             f"{maximum} départ(s) au maximum par jour, comme pour le bouton de badgeage. "
             "En cas d'erreur sur un badgeage existant, demandez une correction.")
+    return poste.jour
+
+
+def _jour_du_poste(db: Session, p: Pointage, regles: dict) -> date:
+    """Jour auquel est rattaché le poste de ce badgeage (le jour de l'arrivée pour un poste de nuit)."""
+    duree_max = timedelta(hours=regles["duree_max_poste_h"])
+    jour = vers_local(p.horodatage).date()
+    voisins = db.scalars(
+        select(Pointage).where(Pointage.utilisateur_id == p.utilisateur_id, Pointage.statut_validation != "refuse",
+                               Pointage.horodatage >= debut_jour_utc(jour - timedelta(days=2)),
+                               Pointage.horodatage < debut_jour_utc(jour + timedelta(days=3)))
+    ).all()
+    for x in apparier(voisins, duree_max, maintenant=vers_utc(p.horodatage) + duree_max + timedelta(seconds=1)):
+        if p in x.pointages:
+            return x.jour
+    return jour
+
+
+def validation_semaine(db: Session, cible: Utilisateur, *jours: date) -> ValidationSemaine | None:
+    """Validation (verrou) d'une des semaines contenant ces jours, s'il y en a une."""
+    lundis = {lundi_de(j) for j in jours}
+    return db.scalar(select(ValidationSemaine).where(ValidationSemaine.utilisateur_id == cible.id,
+                                                     ValidationSemaine.lundi.in_(lundis)).limit(1))
+
+
+def _controler_verrou(db: Session, acteur: Utilisateur, cible: Utilisateur, *jours: date) -> None:
+    """Une semaine validée par le manager est verrouillée, sauf pour les RH et les administrateurs."""
+    if acteur.vue_globale:
+        return
+    v = validation_semaine(db, cible, *jours)
+    if v:
+        par = f" par {v.valide_par.nom_complet}" if v.valide_par else ""
+        raise ErreurMetier(
+            f"La semaine du {format_date(v.lundi)} au {format_date(v.lundi + timedelta(days=6))} a été validée{par} "
+            f"le {format_date(v.valide_le)} : elle ne peut plus être modifiée. Pour une correction, contactez les RH.")
 
 
 def ajuster_poste_de_nuit(db: Session, cible: Utilisateur, type_: str, jour: date, heure: time, regles: dict,
@@ -259,7 +295,8 @@ def saisie_manuelle(db: Session, u: Utilisateur, type_: str, jour: date, heure: 
             f"La saisie manuelle est limitée aux {regles['saisie_manuelle_jours_max']} derniers jours. "
             "Contactez votre manager pour une date plus ancienne."
         )
-    _controler_coherence(db, u, type_, horodatage, regles)
+    jour_poste = _controler_coherence(db, u, type_, horodatage, regles)
+    _controler_verrou(db, u, u, jour, jour_poste)
     p = Pointage(
         utilisateur_id=u.id,
         type=type_,
@@ -307,7 +344,8 @@ def ajout_par_responsable(db: Session, acteur: Utilisateur, cible: Utilisateur, 
     _controler_date_correction(acteur, vers_local(horodatage).date())
     if horodatage > maintenant_utc():
         raise ErreurMetier("Impossible de saisir un badgeage dans le futur.")
-    _controler_coherence(db, cible, type_, horodatage, regles)
+    jour_poste = _controler_coherence(db, cible, type_, horodatage, regles)
+    _controler_verrou(db, acteur, cible, vers_local(horodatage).date(), jour_poste)
     p = Pointage(
         utilisateur_id=cible.id, type=type_, horodatage=horodatage, source="correction",
         zone_statut="non_applicable", motif=motif[:1000], statut_validation="valide",
@@ -339,7 +377,10 @@ def modifier_pointage(db: Session, acteur: Utilisateur, p: Pointage, type_: str 
     horodatage = local_vers_utc(jour, heure)
     if horodatage > maintenant_utc():
         raise ErreurMetier("Impossible de placer un badgeage dans le futur.")
-    _controler_coherence(db, p.utilisateur, p.type, horodatage, P.tous(db), exclure=p)
+    regles = P.tous(db)
+    jour_poste = _controler_coherence(db, p.utilisateur, p.type, horodatage, regles, exclure=p)
+    _controler_verrou(db, acteur, p.utilisateur, vers_local(p.horodatage).date(), _jour_du_poste(db, p, regles),
+                      jour, jour_poste)
     avant = instantane(p)
     p.horodatage = horodatage
     p.modifie_par_id = acteur.id
@@ -354,6 +395,7 @@ def supprimer_pointage(db: Session, acteur: Utilisateur, p: Pointage, motif: str
     if len(motif) < 3:
         raise ErreurMetier("Le motif de la suppression est obligatoire.")
     _controler_date_correction(acteur, vers_local(p.horodatage).date())
+    _controler_verrou(db, acteur, p.utilisateur, vers_local(p.horodatage).date(), _jour_du_poste(db, p, P.tous(db)))
     avant = instantane(p)
     avant["motif_suppression"] = motif[:1000]
     journaliser(db, acteur, "suppression_pointage", "pointage", p.id, avant, None)
@@ -668,7 +710,8 @@ class Synthese:
         for (annee, num), js in sorted(par_semaine.items()):
             duree = sum((x.duree for x in js), timedelta())
             resultat.append({
-                "annee": annee, "numero": num, "duree": duree, "jours": len(js),
+                "annee": annee, "numero": num, "lundi": date.fromisocalendar(annee, num, 1), "duree": duree,
+                "jours": len(js),
                 "contrat": None if self.forfait else timedelta(hours=float(self.heures_contrat)),
                 "alertes": ["duree_semaine"] if duree > seuil and not self.forfait else [],
             })

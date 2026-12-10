@@ -3,6 +3,9 @@
    Les cumuls (total de la semaine) ne sont jamais montrés à la personne elle-même : seulement à son encadrement. #}
 {% set avec_durees = durees is not defined or durees or not s.forfait %}
 {% set avec_cumuls = moi.id != s.utilisateur.id %}
+{# Validation des semaines (facultatif) : etats (par lundi), valider_semaines (droit de valider).
+   Une semaine validée est verrouillée, sauf pour les RH et les administrateurs. #}
+{% set verrous = [] %}{% if etats is defined %}{% for e in etats.values() if e.statut == 'validee' %}{% set _ = verrous.append(e.lundi.isocalendar()[:2]) %}{% endfor %}{% endif %}
 {% from "partials/macros.html" import badgeage, alertes %}
 {% set semaines = {} %}{% for sem in s.semaines() %}{% set _ = semaines.update({(sem.annee, sem.numero): sem}) %}{% endfor %}
 <table>
@@ -14,7 +17,21 @@
       {% set sem = semaines[cle] %}
       <tr class="semaine"><td colspan="3">Semaine {{ sem.numero }}</td>
         <td class="num">{% if not avec_durees %}{{ sem.jours ~ ' j' }}{% elif avec_cumuls %}{{ sem.duree|duree }}{% endif %}</td>
-        <td colspan="{{ 2 if corriger or valider else 1 }}">{% if sem.contrat is none %}{{ sem.jours }} jour(s) travaillé(s){% elif avec_cumuls %}Contrat {{ sem.contrat|duree }}{% endif %} {{ alertes(sem.alertes) }}</td></tr>
+        <td colspan="{{ 2 if corriger or valider else 1 }}">{% if sem.contrat is none %}{{ sem.jours }} jour(s) travaillé(s){% elif avec_cumuls %}Contrat {{ sem.contrat|duree }}{% endif %} {{ alertes(sem.alertes) }}
+          {% if etats is defined and sem.lundi in etats %}{% set e = etats[sem.lundi] %}
+            {% if e.statut == 'validee' %}<span class="pastille validee">Validée{% if e.validation.valide_par %} par {{ e.validation.valide_par.nom_complet }}{% endif %} le {{ e.validation.valide_le|date_fr }}</span>
+              {% if moi.vue_globale and moi.id != s.utilisateur.id and csrf is defined %}
+              <form method="post" action="/equipe/{{ s.utilisateur.id }}/semaines/{{ sem.lundi.isoformat() }}/annuler" class="en-ligne">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="retour" value="{{ retour }}">
+                <button class="bouton lien-simple" type="submit">Annuler la validation</button></form>{% endif %}
+            {% elif e.statut == 'non_validee' and valider_semaines is defined and valider_semaines %}
+              {% if e.bloquant %}<span class="pastille attente">{{ e.bloquant }}</span>
+              {% else %}<form method="post" action="/equipe/{{ s.utilisateur.id }}/semaines/{{ sem.lundi.isoformat() }}/valider" class="en-ligne">
+                <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="retour" value="{{ retour }}">
+                <button class="bouton petit" type="submit">Valider la semaine</button></form>{% endif %}
+            {% elif e.statut == 'non_validee' and moi.id != s.utilisateur.id %}<span class="pastille info">Non validée</span>
+            {% endif %}
+          {% endif %}</td></tr>
     {% endif %}
     {% if j and j.postes %}
       {% for poste in j.postes %}
@@ -26,8 +43,9 @@
         <td class="num">{% if avec_durees %}{{ poste.duree|duree if poste.duree else '–' }}{% elif loop.first %}1 j{% endif %}</td>
         <td>{{ alertes(poste.alertes) }}{% if 'repos' in poste.alertes %}<div class="discret">Repos précédent : {{ j.repos_avant|duree }}</div>{% endif %}</td>
         {% if corriger or valider %}
-        <td>{% for p in poste.pointages %}{% include "partials/correction.html" %}{% endfor %}
-          {% if corriger and not poste.en_cours and not (poste.entree and poste.sortie) and (not date_min or jour.isoformat() >= date_min) %}{% include "partials/ajout_manquant.html" %}{% endif %}</td>
+        <td>{% if cle in verrous and not moi.vue_globale %}<span class="discret">Semaine validée</span>
+          {% else %}{% for p in poste.pointages %}{% include "partials/correction.html" %}{% endfor %}
+          {% if corriger and not poste.en_cours and not (poste.entree and poste.sortie) and (not date_min or jour.isoformat() >= date_min) %}{% include "partials/ajout_manquant.html" %}{% endif %}{% endif %}</td>
         {% endif %}
       </tr>
       {% endfor %}

@@ -8,7 +8,7 @@ from sqlalchemy import delete, select
 
 from app.config import get_settings
 from app.db import SessionLocal
-from app.models import Audit, Parametre, Pointage, SessionAuth, Utilisateur
+from app.models import Audit, Parametre, Pointage, SessionAuth, Utilisateur, ValidationSemaine
 from app.services import parametres as P
 from app.services.audit import journaliser
 from app.services.mail import envoyer
@@ -47,6 +47,7 @@ def purger(db) -> None:
     limite = debut_jour_utc(_il_y_a_mois(regles["retention_pointages_mois"]))
     n = db.execute(delete(Pointage).where(Pointage.horodatage < limite)).rowcount
     db.execute(delete(Audit).where(Audit.horodatage < limite))
+    db.execute(delete(ValidationSemaine).where(ValidationSemaine.lundi < limite.date()))
     db.execute(delete(SessionAuth).where(SessionAuth.expire_le < maintenant_utc()))
     if n:
         log.info("Purge : %s badgeage(s) antérieurs au %s supprimés", n, limite.date())

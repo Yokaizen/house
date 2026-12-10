@@ -10,7 +10,8 @@ from openpyxl import Workbook
 from app.models import STATUTS
 from app.services.export import _FORMAT_H, _entete_feuille, _h, _sous_titre, _tableau
 from app.services.pointages import Synthese
-from app.services.temps import format_heure, libelle_mois, local_vers_utc, vers_local, vers_utc
+from app.services.semaines import EtatSemaine, resume
+from app.services.temps import format_heure, libelle_mois, local_vers_utc, lundi_de, vers_local, vers_utc
 
 
 def duree_nuit(debut: datetime, fin: datetime, heure_debut: int, heure_fin: int) -> timedelta:
@@ -57,7 +58,10 @@ def _remarque(poste) -> str:
 
 
 def exporter_heures_nuit(lignes: list[Synthese], annee: int, mois: int, fin: date,
-                         heure_debut: int, heure_fin: int) -> BytesIO:
+                         heure_debut: int, heure_fin: int,
+                         etats: dict[int, dict[date, EtatSemaine]] | None = None) -> BytesIO:
+    """etats : validation des semaines de chaque salarié (par identifiant, puis par lundi)."""
+    etats = etats or {}
     wb = Workbook()
     ws = wb.active
     ws.title = "Heures de nuit"
@@ -68,24 +72,32 @@ def exporter_heures_nuit(lignes: list[Synthese], annee: int, mois: int, fin: dat
         u = s.utilisateur
         nuits = lignes_nuit(s, heure_debut, heure_fin)
         total = sum((d for _, _, d in nuits), timedelta())
+        etats_u = etats.get(u.id, {})
+        # Validation : seulement les semaines où il y a des heures de nuit à payer.
+        semaines_nuit = {lundi_de(jour) for jour, _, _ in nuits}
         synthese.append([u.matricule, u.nom, u.prenom, STATUTS.get(u.statut, ""),
                          u.etablissement.nom if u.etablissement else "", u.manager.nom_complet if u.manager else "",
-                         _h(total), len({jour for jour, _, _ in nuits})])
+                         _h(total), len({jour for jour, _, _ in nuits}),
+                         resume({k: e for k, e in etats_u.items() if k in semaines_nuit})])
         for jour, poste, d in nuits:
+            e = etats_u.get(lundi_de(jour))
             detail.append([u.matricule, u.nom, u.prenom, jour, format_heure(poste.debut), format_heure(poste.fin),
-                           _h(poste.duree), _h(d), _remarque(poste)])
+                           _h(poste.duree), _h(d), e.detail() if e else "", _remarque(poste)])
     _tableau(ws, 4, ["Matricule", "Nom", "Prénom", "Statut", "Établissement", "Manager", "Heures de nuit",
-                     "Jours avec heures de nuit"], synthese, {7: _FORMAT_H}, [12, 18, 16, 20, 18, 22, 12, 12])
+                     "Jours avec heures de nuit", "Semaines validées"], synthese, {7: _FORMAT_H},
+             [12, 18, 16, 20, 18, 22, 12, 12, 12])
     note = ws.cell(len(synthese) + 6, 1,
                    f"Plage de nuit : de {heure_debut} h à {heure_fin} h. Postes complets (arrivée et départ) "
-                   "rattachés au jour de l'arrivée. Cadres au forfait jours exclus.")
+                   "rattachés au jour de l'arrivée. Cadres au forfait jours exclus. Semaines validées : semaines "
+                   "avec des heures de nuit validées par le manager / semaines terminées (« Sans objet » : sans "
+                   "manager).")
     note.font = _sous_titre
 
     wd = wb.create_sheet("Détail")
     _entete_feuille(wd, f"Heures de nuit : détail, {libelle_mois(annee, mois)}", debut, fin)
     _tableau(wd, 4, ["Matricule", "Nom", "Prénom", "Jour", "Arrivée", "Départ", "Durée du poste", "Heures de nuit",
-                     "Remarque"],
-             detail, {4: "DD/MM/YYYY", 7: _FORMAT_H, 8: _FORMAT_H}, [12, 18, 16, 12, 9, 9, 12, 12, 22])
+                     "Semaine", "Remarque"],
+             detail, {4: "DD/MM/YYYY", 7: _FORMAT_H, 8: _FORMAT_H}, [12, 18, 16, 12, 9, 9, 12, 12, 34, 22])
     flux = BytesIO()
     wb.save(flux)
     flux.seek(0)

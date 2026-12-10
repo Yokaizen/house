@@ -18,6 +18,7 @@ Application web de badgeage des arrivées et départs des salariés, avec contr�
 - Durée badgée, durée théorique, écart (visibles par l'encadrement seulement : chacun ne voit, pour lui-même, que la durée de chaque journée), points de vigilance : départ ou arrivée non badgés, durée journalière, amplitude, repos quotidien (rouge), 6 jours travaillés d'affilée (orange) et 7 jours ou plus (rouge), durée hebdomadaire, hors zone.
 - Correction, ajout et suppression de badgeages avec motif obligatoire, tracés dans le journal d'audit.
 - Validation des saisies manuelles : prête, désactivée par défaut (paramètre).
+- Validation des semaines : le manager valide chaque semaine terminée de son équipe (ligne « Semaine » du détail, ou page « Validations »). Une semaine validée est verrouillée (plus d'oubli ni de correction), sauf pour les RH et les administrateurs, qui peuvent aussi annuler la validation. Les exports RH (heures et heures de nuit) indiquent « Validée », « Non validée » ou « Sans objet » (personnes « Pas de manager »).
 
 **Manager** : un manager, « Pas de manager » (membres du CODIR, choix volontaire ; `AUCUN` dans l'import CSV) ou non renseigné (« – »).
 

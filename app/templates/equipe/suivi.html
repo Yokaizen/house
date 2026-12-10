@@ -6,6 +6,7 @@
   <h1>{{ 'Suivi global' if moi.vue_globale else 'Mon équipe' }}</h1>
   <div class="actions">
     {% if nb_en_attente %}<a class="bouton principal petit" href="/validations">{{ nb_en_attente }} saisie(s) à valider</a>{% endif %}
+    {% if nb_semaines_a_valider %}<a class="bouton principal petit" href="/validations">{{ nb_semaines_a_valider }} semaine(s) à valider</a>{% endif %}
     <a class="bouton secondaire petit" href="/equipe/export.xlsx?{{ requete }}">Exporter (Excel)</a>
   </div>
 </div>

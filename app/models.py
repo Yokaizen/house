@@ -20,6 +20,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -202,6 +203,21 @@ class Pointage(Base):
     @property
     def est_manuel(self) -> bool:
         return self.source != "badge"
+
+
+class ValidationSemaine(Base):
+    """Semaine (du lundi au dimanche) d'un salarié validée par son manager. Une semaine validée
+    est verrouillée : seuls les RH et les administrateurs peuvent encore la modifier."""
+    __tablename__ = "validations_semaines"
+    __table_args__ = (UniqueConstraint("utilisateur_id", "lundi", name="uq_validation_semaine"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    utilisateur_id: Mapped[int] = mapped_column(ForeignKey("utilisateurs.id", ondelete="CASCADE"), index=True)
+    lundi: Mapped[date] = mapped_column(Date)
+    valide_par_id: Mapped[int | None] = mapped_column(ForeignKey("utilisateurs.id", ondelete="SET NULL"))
+    valide_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=maintenant)
+
+    valide_par: Mapped[Utilisateur | None] = relationship(foreign_keys=[valide_par_id])
 
 
 class Audit(Base):
