@@ -210,7 +210,13 @@ def ajuster_poste_de_nuit(db: Session, cible: Utilisateur, type_: str, jour: dat
     ).all()
     postes = apparier(existants, duree_max, maintenant=maintenant_utc())
     if type_ == "sortie":
-        # Arrivée sans départ ce jour-là, plus tard que l'heure saisie : départ du lendemain matin.
+        # Le départ complète déjà un poste ouvert (celui de la veille, par exemple) : date respectée.
+        candidat = Pointage(type="sortie", horodatage=horodatage, statut_validation="valide")
+        poste_candidat = next(x for x in apparier([*existants, candidat], duree_max, maintenant=maintenant_utc())
+                              if candidat in x.pointages)
+        if poste_candidat.entree is not None:
+            return horodatage
+        # Sinon, arrivée sans départ ce jour-là, plus tard que l'heure saisie : départ du lendemain matin.
         for x in postes:
             if (x.entree and not x.sortie and vers_local(x.debut).date() == jour
                     and horodatage < x.debut < lendemain <= x.debut + duree_max):

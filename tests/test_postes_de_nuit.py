@@ -120,3 +120,33 @@ def test_pas_de_changement_de_jour_hors_poste_de_nuit(db, donnees, horloge):
     db.commit()
     with pytest.raises(ErreurMetier):
         saisie_manuelle(db, sal, "sortie", MARDI, time(7), "Oubli")
+
+
+def test_depart_a_la_bonne_date_non_decale(client_de, db, donnees, horloge):
+    """Départ de mardi 6 h oublié alors que l'arrivée de mardi 22 h est déjà badgée : il complète
+    le poste de lundi soir, sans être déplacé au mercredi (relecture)."""
+    sal = donnees["sal"]
+    for jour in (LUNDI, MARDI):
+        db.add(Pointage(utilisateur_id=sal.id, type="entree", horodatage=local_vers_utc(jour, time(22)),
+                        zone_statut="dans_zone"))
+    db.commit()
+    horloge(datetime(2026, 11, 17, 22, 30))
+    c = client_de("sal")
+    r = c.post("/oubli", data={"csrf_token": c.csrf, "type": "sortie", "jour": MARDI.isoformat(), "heure": "06:00",
+                               "motif": "Oubli en partant"}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    assert _heures(db, sal) == [("entree", "16 22:00"), ("sortie", "17 06:00"), ("entree", "17 22:00")]
+
+
+def test_pause_badgee_non_decalee(db, donnees, horloge):
+    from app.services import parametres as P
+    from app.services.pointages import saisie_manuelle
+    sal = donnees["sal"]
+    P.ecrire(db, "paires_max_par_jour", 2)
+    for h in (5, 17):
+        db.add(Pointage(utilisateur_id=sal.id, type="entree", horodatage=local_vers_utc(MARDI, time(h)),
+                        zone_statut="dans_zone"))
+    db.commit()
+    horloge(datetime(2026, 11, 17, 18, 0))
+    p = saisie_manuelle(db, sal, "sortie", MARDI, time(9), "Oubli")
+    assert vers_local(p.horodatage).date() == MARDI
