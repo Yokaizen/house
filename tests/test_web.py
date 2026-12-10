@@ -645,6 +645,11 @@ def test_pas_de_manager_fiche_et_import(client_de, db, donnees):
     assert par["D001"].sans_manager and par["D001"].manager_id is None
     assert par["D002"].manager_id == par["D001"].id and not par["D002"].sans_manager
     assert not par["D003"].sans_manager and par["D003"].manager_id is None
+    # Réimport avec la colonne vide : « Pas de manager » est conservé.
+    admin.post("/admin/import", data={"csrf_token": admin.csrf},
+               files={"fichier": ("u.csv", b"matricule;nom;prenom;matricule_manager\nD001;Dir;Dora;\n", "text/csv")})
+    db.expire_all()
+    assert db.query(Utilisateur).filter_by(matricule="D001").one().sans_manager
     # Un manager donné ensuite retire « Pas de manager ».
     admin.post("/admin/import", data={"csrf_token": admin.csrf},
                files={"fichier": ("u.csv", b"matricule;nom;prenom;matricule_manager\nD001;Dir;Dora;D003\n", "text/csv")})
