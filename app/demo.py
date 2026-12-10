@@ -77,6 +77,8 @@ def charger(db: Session) -> None:
         u[mat].statut, u[mat].jours_forfait = statut, jours
         if statut == "cadre":
             u[mat].heures_hebdo = Decimal("36.75")
+    # Sophie, manager de l'agence, n'a pas de manager dans l'outil (comme les membres du CODIR).
+    u["M001"].sans_manager = True
     # Domicile de démonstration de Lucas (télétravail), à 2 km de l'agence de Stains.
     u["S001"].ville, u["S001"].code_postal = "Pierrefitte-sur-Seine", "93380"
     u["S001"].domicile_lat, u["S001"].domicile_lon = 48.9650, 2.3610

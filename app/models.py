@@ -9,6 +9,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import (
+    false,
     JSON,
     Boolean,
     Date,
@@ -91,6 +92,9 @@ class Utilisateur(Base):
     role: Mapped[str] = mapped_column(String(20), default="salarie")
     etablissement_id: Mapped[int | None] = mapped_column(ForeignKey("etablissements.id"))
     manager_id: Mapped[int | None] = mapped_column(ForeignKey("utilisateurs.id", ondelete="SET NULL"))
+    # « Pas de manager » choisi volontairement (membres du CODIR), à distinguer d'un manager
+    # pas encore renseigné. Toujours faux quand manager_id est renseigné.
+    sans_manager: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     heures_hebdo: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("35"))
     statut: Mapped[str] = mapped_column(String(20), default="employe", server_default="employe")
     jours_forfait: Mapped[int | None] = mapped_column(Integer)  # cadres au forfait jours uniquement

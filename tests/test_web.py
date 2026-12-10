@@ -613,3 +613,41 @@ def test_suivi_heures_par_semaine_et_par_jour(client_de, db, donnees):
     assert "mer. 18/11/2026" in page and "✓" in page
     page = chef.get("/equipe?periode=3mois&vue=jour").text
     assert "limité à 31 jours" in page
+
+
+def test_pas_de_manager_fiche_et_import(client_de, db, donnees):
+    admin, chef = client_de("admin"), donnees["chef"]
+    base = {"csrf_token": admin.csrf, "id": chef.id, "matricule": chef.matricule, "nom": chef.nom,
+            "prenom": chef.prenom, "role": "manager", "statut": "cadre", "heures_hebdo": "", "actif": "on"}
+    page = admin.get(f"/admin/utilisateurs/{chef.id}").text
+    assert '<option value="aucun" >Pas de manager</option>' in page
+    r = admin.post("/admin/utilisateurs/enregistrer", data={**base, "manager_id": "aucun"}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    db.expire_all()
+    assert db.get(Utilisateur, chef.id).sans_manager and db.get(Utilisateur, chef.id).manager_id is None
+    assert '<option value="aucun" selected>Pas de manager</option>' in admin.get(f"/admin/utilisateurs/{chef.id}").text
+    assert "Pas de manager" in admin.get("/admin/utilisateurs").text
+    # Choisir un manager retire « Pas de manager ».
+    admin.post("/admin/utilisateurs/enregistrer", data={**base, "manager_id": donnees["rh"].id})
+    db.expire_all()
+    assert not db.get(Utilisateur, chef.id).sans_manager and db.get(Utilisateur, chef.id).manager_id == donnees["rh"].id
+    # « – » : manager non renseigné.
+    admin.post("/admin/utilisateurs/enregistrer", data={**base, "manager_id": ""})
+    db.expire_all()
+    assert not db.get(Utilisateur, chef.id).sans_manager and db.get(Utilisateur, chef.id).manager_id is None
+
+    csv = ("matricule;nom;prenom;matricule_manager\n"
+           "D001;Dir;Dora;aucun\n"
+           "D002;Equipe;Eli;D001\n"
+           "D003;Vide;Val;\n").encode()
+    admin.post("/admin/import", data={"csrf_token": admin.csrf}, files={"fichier": ("u.csv", csv, "text/csv")})
+    par = {x.matricule: x for x in db.query(Utilisateur).filter(Utilisateur.matricule.like("D00%"))}
+    assert par["D001"].sans_manager and par["D001"].manager_id is None
+    assert par["D002"].manager_id == par["D001"].id and not par["D002"].sans_manager
+    assert not par["D003"].sans_manager and par["D003"].manager_id is None
+    # Un manager donné ensuite retire « Pas de manager ».
+    admin.post("/admin/import", data={"csrf_token": admin.csrf},
+               files={"fichier": ("u.csv", b"matricule;nom;prenom;matricule_manager\nD001;Dir;Dora;D003\n", "text/csv")})
+    db.expire_all()
+    d1 = db.query(Utilisateur).filter_by(matricule="D001").one()
+    assert not d1.sans_manager and d1.manager_id == par["D003"].id

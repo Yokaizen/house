@@ -136,8 +136,10 @@ def importer(db: Session, contenu: bytes, acteur: Utilisateur, geocoder_adresses
 
     db.flush()
     for u, mat_manager, num in liens_manager:
-        if not mat_manager:
+        if not mat_manager or mat_manager.upper() == "AUCUN":
+            # AUCUN = « Pas de manager » (choix volontaire) ; vide = non renseigné.
             u.manager_id = None
+            u.sans_manager = bool(mat_manager)
             continue
         m = db.scalar(select(Utilisateur).where(Utilisateur.matricule == mat_manager))
         if m is None:
@@ -145,7 +147,7 @@ def importer(db: Session, contenu: bytes, acteur: Utilisateur, geocoder_adresses
         elif m.id == u.id or _cree_un_cycle(db, u.id, m):
             rapport.avertissements.append(f"Ligne {num} : lien manager « {mat_manager} » circulaire, ignoré.")
         else:
-            u.manager_id = m.id
+            u.manager_id, u.sans_manager = m.id, False
     db.commit()
     return rapport
 

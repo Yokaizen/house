@@ -27,7 +27,7 @@
     <td>{{ ROLE_LIBELLES[x.role] }}</td>
     <td>{{ STATUTS[x.statut] }}{% if x.forfait_jours %} ({{ x.jours_forfait or JOURS_FORFAIT_DEFAUT }} j){% elif x.heures_hebdo %} · {{ '%g'|format(x.heures_hebdo|float) }} h{% endif %}</td>
     <td>{{ x.etablissement.nom if x.etablissement else '–' }}</td>
-    <td>{{ x.manager.nom_complet if x.manager else '–' }}</td>
+    <td>{{ x.manager.nom_complet if x.manager else ('Pas de manager' if x.sans_manager else '–') }}</td>
     <td>{% if not x.teletravail_autorise %}<span class="discret">Sans télétravail</span>{% elif x.domicile_localise %}<span class="pastille dans_zone">Localisé</span>{% else %}<span class="pastille indetermine">À localiser</span>{% endif %}</td>
     <td>{{ x.derniere_connexion|date_fr if x.derniere_connexion else 'Jamais' }}</td>
   </tr>

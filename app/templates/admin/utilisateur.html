@@ -24,8 +24,12 @@
         <span class="aide">Un salarié rattaché à d'autres voit leur suivi, quel que soit son rôle.</span></div>
       <div class="champ"><label for="etablissement_id">Établissement</label><select id="etablissement_id" name="etablissement_id"><option value="">–</option>
         {% for e in etablissements %}<option value="{{ e.id }}" {{ 'selected' if val('etablissement_id')|string == e.id|string }}>{{ e.nom }}</option>{% endfor %}</select></div>
-      <div class="champ"><label for="manager_id">Manager</label><select id="manager_id" name="manager_id"><option value="">–</option>
-        {% for m in managers if not cible or m.id != cible.id %}<option value="{{ m.id }}" {{ 'selected' if val('manager_id')|string == m.id|string }}>{{ m.nom }} {{ m.prenom }} ({{ m.matricule }})</option>{% endfor %}</select></div>
+      <div class="champ"><label for="manager_id">Manager</label><select id="manager_id" name="manager_id">
+        {% set choix_manager = v.manager_id if 'manager_id' in v else ('aucun' if cible and cible.sans_manager else val('manager_id')|string) %}
+        <option value="">– (non renseigné)</option>
+        <option value="aucun" {{ 'selected' if choix_manager == 'aucun' }}>Pas de manager</option>
+        {% for m in managers if not cible or m.id != cible.id %}<option value="{{ m.id }}" {{ 'selected' if choix_manager == m.id|string }}>{{ m.nom }} {{ m.prenom }} ({{ m.matricule }})</option>{% endfor %}</select>
+        <span class="aide">« Pas de manager » : personne sans responsable dans l'outil (membres du CODIR). Ses semaines n'ont pas à être validées.</span></div>
     </div>
     {% set statut = val('statut', 'employe') %}
     <div class="ligne-champs">
