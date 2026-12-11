@@ -14,7 +14,13 @@ def h(jour, heure, minute=0):
     return local_vers_utc(jour, time(heure, minute))
 
 
-def test_plage_par_defaut_0_6():
+def test_plage_par_defaut_22_6(db):
+    from app.services import parametres as P
+    assert (P.lire(db, "heures_nuit_debut"), P.lire(db, "heures_nuit_fin")) == (22, 6)
+    assert duree_nuit(h(J, 21), h(J + timedelta(days=1), 7), 22, 6) == timedelta(hours=8)
+
+
+def test_plage_0_6():
     assert duree_nuit(h(J, 21, 45), h(J + timedelta(days=1), 5, 30), 0, 6) == timedelta(hours=5, minutes=30)
     assert duree_nuit(h(J, 8), h(J, 17), 0, 6) == timedelta()
     assert duree_nuit(h(J, 4), h(J, 12), 0, 6) == timedelta(hours=2)
@@ -48,7 +54,7 @@ def test_export_heures_de_nuit(client_de, db, donnees):
     entetes = [c.value for c in ws[4]]
     lignes = {row[0].value: {entetes[i]: c.value for i, c in enumerate(row)} for row in ws.iter_rows(min_row=5)
               if row[0].value}
-    assert lignes["SAL01"]["Heures de nuit"] == timedelta(hours=5, minutes=30)
+    assert lignes["SAL01"]["Heures de nuit"] == timedelta(hours=7, minutes=30)  # plage par défaut 22 h – 6 h
     assert lignes["SAL01"]["Jours avec heures de nuit"] == 1
     assert "SAL02" not in lignes  # cadre au forfait jours exclu
     assert lignes["CHEF"]["Heures de nuit"] == timedelta()

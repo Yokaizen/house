@@ -65,11 +65,11 @@ DEFINITIONS: list[Definition] = [
     Definition("alerte_duree_semaine_h", "Alerte durée hebdomadaire supérieure à (h)", float, 48.0, "", "Alertes", 1, 80),
 
     # Paie
-    Definition("heures_nuit_debut", "Heures de nuit : début (heure)", int, 0,
-               "Plage du relevé mensuel des heures de nuit (export RH). Elle peut passer minuit, ex. de 21 à 6.",
+    Definition("heures_nuit_debut", "Heures de nuit : début (heure)", int, 22,
+               "Plage du relevé mensuel des heures de nuit (export RH). Elle peut passer minuit, ex. de 22 à 6.",
                "Paie", 0, 23),
     Definition("heures_nuit_fin", "Heures de nuit : fin (heure)", int, 6,
-               "Par défaut de 0 h à 6 h. Début égal à la fin : aucune heure de nuit.", "Paie", 0, 23),
+               "Par défaut de 22 h à 6 h. Début égal à la fin : aucune heure de nuit.", "Paie", 0, 23),
 
     # Conservation
     Definition("retention_pointages_mois", "Conservation des badgeages (mois)", int, 12,
