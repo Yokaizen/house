@@ -10,6 +10,7 @@ from app.db import get_db
 from app.models import HEURES_DEFAUT, HEURES_PAR_STATUT, JOURS_FORFAIT_DEFAUT, ROLES, STATUTS, Audit, Etablissement, Utilisateur
 from app.security import (
     AccesRefuse,
+    debloquer,
     exiger_admin,
     exiger_gestion_salaries,
     fermer_toutes_sessions,
@@ -234,7 +235,7 @@ def reinitialiser_mdp(uid: int, request: Request, u: Utilisateur = Depends(exige
     mdp = mdp_temporaire()
     cible.mot_de_passe_hash = hacher(mdp)
     cible.doit_changer_mdp = True
-    cible.echecs_connexion, cible.bloque_jusqu_a = 0, None
+    debloquer(db, cible)
     fermer_toutes_sessions(db, cible.id)
     journaliser(db, u, "reinitialisation_mdp", "utilisateur", cible.id, None, None)
     db.commit()

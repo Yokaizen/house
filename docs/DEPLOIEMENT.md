@@ -47,6 +47,42 @@ docker compose up -d --build
 docker compose ps          # les 4 services doivent être « Up », app « healthy »
 ```
 
+### Variante : derrière le reverse proxy de l'entreprise
+
+Quand le HTTPS est assuré par le reverse proxy de l'entreprise (certificat `*.proximy.net`) et que le port 80 de la machine est tenu par un frontal partagé entre plusieurs applications (un vhost par nom), Nginx ne publie aucun port et ne porte aucun certificat : le frontal lui relaie le nom de l'application par un réseau Docker partagé.
+
+Dans `.env`, en plus des variables ci-dessus : `RESEAU_PROXY` = nom du réseau Docker du frontal (`docker network ls`).
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.derriere-proxy.yml up -d --build
+```
+
+Côté frontal, la cible est `badgeage-nginx:80`. Exemple de vhost Nginx, `10.226.5.10` étant le reverse proxy de l'entreprise :
+
+```nginx
+set_real_ip_from 10.226.5.10;
+real_ip_header X-Forwarded-For;
+resolver 127.0.0.11 valid=10s;
+
+server {
+    listen 80;
+    server_name badgeage.proximy.net;
+    client_max_body_size 3m;
+
+    location / {
+        set $application http://badgeage-nginx:80;
+        proxy_pass $application;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}
+```
+
+L'adresse du client n'est reprise de `X-Forwarded-For` que si la requête vient du reverse proxy de l'entreprise (qui doit écraser cet en-tête, pas le compléter) ; sinon c'est l'adresse réelle de l'appelant. Le frontal transmet ensuite cette adresse en écrasant l'en-tête.
+
+Toutes les commandes de la partie 4 prennent alors les deux fichiers : `docker compose -f docker-compose.yml -f docker-compose.derriere-proxy.yml …`
+
 ## 3. Premier paramétrage
 
 1. Créez le premier administrateur. Un mot de passe provisoire s'affiche ; il sera à changer à la première connexion :
@@ -93,7 +129,9 @@ Remplacez les fichiers dans `nginx/certs/`, puis : `docker compose restart nginx
 ## 5. Sécurité en place
 
 - HTTPS obligatoire (HSTS) ; cookies de session `HttpOnly`, `Secure`, `SameSite=Lax`.
-- Mots de passe hachés (Argon2), 10 caractères minimum, verrouillage de 15 minutes après 5 échecs.
+- Mots de passe hachés (Argon2), 10 caractères minimum.
+- Limitation des tentatives de connexion, sur 15 minutes glissantes : 5 échecs pour un même identifiant depuis une même adresse IP, ou 10 échecs depuis une même adresse, bloquent cette adresse. Le compte n'est bloqué pour toutes les adresses (15 minutes) qu'après 30 échecs en une heure, ce qui exige plusieurs adresses : un tiers qui connaît un matricule ne peut pas, seul, empêcher le salarié de se connecter. La réinitialisation du mot de passe par un administrateur lève le blocage.
+- L'adresse du client est lue dans `X-Forwarded-For`. Tout reverse proxy placé devant l'application doit **écraser** cet en-tête avec l'adresse qu'il reçoit (Nginx : `$remote_addr` ; Apache : `RequestHeader set X-Forwarded-For %{REMOTE_ADDR}s`), et le port de l'application ne doit être joignable que par ce proxy.
 - Jeton anti-CSRF sur tous les formulaires et appels de badgeage.
 - Sessions révoquées à la désactivation du compte ou à la réinitialisation du mot de passe.
 - Journal d'audit des corrections, imports, paramètres et comptes.
