@@ -99,6 +99,11 @@ def format_duree(td: timedelta | float | None, signe: bool = False) -> str:
     return f"{prefixe}{h} h {m:02d}"
 
 
+def lundi_de(jour: date) -> date:
+    """Lundi de la semaine (du lundi au dimanche) qui contient ce jour."""
+    return jour - timedelta(days=jour.weekday())
+
+
 def format_contrat(heures, saisie: bool = False) -> str:
     """Contrat hebdomadaire en heures et minutes : « 36 h 45 » (« 36h45 » dans un champ de saisie)."""
     if heures is None or heures == "":

@@ -8,6 +8,7 @@ from openpyxl.utils import get_column_letter
 
 from app.models import JOURS_FORFAIT_DEFAUT, LIEUX, STATUTS, ZONE_LIBELLES
 from app.services.pointages import ALERTES, Synthese
+from app.services.semaines import EtatSemaine, resume
 from app.services.temps import format_date, format_heure, libelle_mois
 
 MARINE, VIOLET, ROSE, ENCRE = "061E66", "4B4584", "E80A65", "3A3F4B"
@@ -60,9 +61,11 @@ def _entete_feuille(ws, titre: str, debut: date, fin: date) -> None:
 
 
 def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tuple[int, int]],
-                   durees_forfait: bool = True) -> BytesIO:
+                   durees_forfait: bool = True, etats: dict[int, dict[date, EtatSemaine]] | None = None) -> BytesIO:
     """durees_forfait : inclure les durées des cadres au forfait jours (export RH et admin) ;
-    faux pour l'export d'un manager, qui ne voit pas leurs durées."""
+    faux pour l'export d'un manager, qui ne voit pas leurs durées.
+    etats : validation des semaines de chaque salarié (par identifiant, puis par lundi)."""
+    etats = etats or {}
     wb = Workbook()
 
     # --- Synthèse -----------------------------------------------------------
@@ -75,6 +78,7 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
     multi_mois = len(mois) > 1
     if multi_mois:
         entetes += [libelle_mois(a, m).capitalize() for a, m in mois]
+    entetes.append("Semaines validées")
     donnees = []
     for s in lignes:
         u, c = s.utilisateur, s.compte_alertes()
@@ -88,11 +92,12 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
         if multi_mois:
             pm = s.par_mois()
             ligne += [_h(pm.get(m, timedelta())) if durees else None for m in mois]
+        ligne.append(resume(etats.get(u.id, {})))
         donnees.append(ligne)
     formats = {7: _FORMAT_H, 11: _FORMAT_H, 12: _FORMAT_H, 13: _FORMAT_H}
     formats.update({17 + i: _FORMAT_H for i in range(len(mois) if multi_mois else 0)})
     _tableau(ws, 4, entetes, donnees, formats,
-             [12, 18, 16, 18, 22, 18, 10, 10, 10, 12, 12, 12, 12, 9, 10, 10] + [12] * len(mois))
+             [12, 18, 16, 18, 22, 18, 10, 10, 10, 12, 12, 12, 12, 9, 10, 10] + [12] * len(mois) + [12])
     note = ws.cell(len(donnees) + 6, 1,
                    "Durée théorique : contrat hebdomadaire ÷ 5 par jour ouvré (hors jours fériés) jusqu'à "
                    "aujourd'hui. Les absences (congés, maladie) ne sont pas prises en compte. Cadres au forfait "
@@ -121,6 +126,29 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
                      "Alertes de la journée"],
              detail, {4: "DD/MM/YYYY", 7: _FORMAT_H}, [12, 18, 16, 12, 9, 9, 10, 16, 16, 11, 16, 16, 11, 30, 40])
 
+    # --- Semaines (validation par le manager) -------------------------------
+    wsem = wb.create_sheet("Semaines")
+    _entete_feuille(wsem, "Badgeages : semaines et validation par le manager", debut, fin)
+    semaines = []
+    for s in lignes:
+        u = s.utilisateur
+        durees = durees_forfait or not s.forfait
+        par_lundi = {x["lundi"]: x for x in s.semaines()}
+        for lundi, e in sorted(etats.get(u.id, {}).items()):
+            x = par_lundi.get(lundi)
+            validation = e.detail() if e.badgeages or e.statut in ("validee", "sans_objet") else "Sans badgeage"
+            # Semaine coupée par le début ou la fin de la période : dates et durée de la partie exportée.
+            semaines.append([
+                u.matricule, u.nom, u.prenom, lundi.isocalendar()[1], max(lundi, debut), min(e.dimanche, fin),
+                _h(x["duree"]) if x and durees else None,
+                None if s.forfait else _h(timedelta(hours=float(s.heures_contrat))),
+                x["jours"] if x else 0, validation,
+            ])
+    _tableau(wsem, 4, ["Matricule", "Nom", "Prénom", "Semaine", "Du", "Au", "Durée badgée", "Contrat hebdo",
+                       "Jours badgés", "Validation"],
+             semaines, {5: "DD/MM/YYYY", 6: "DD/MM/YYYY", 7: _FORMAT_H, 8: _FORMAT_H},
+             [12, 18, 16, 9, 12, 12, 12, 12, 10, 40])
+
     # --- Légende ------------------------------------------------------------
     wl = wb.create_sheet("Légende")
     wl["A1"] = "Légende"
@@ -140,6 +168,10 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
         ("Position refusée", "Le navigateur n'a pas transmis de position."),
         ("6 / 7 jours d'affilée", "Repos hebdomadaire : 6e jour travaillé d'affilée (à surveiller), puis 7e jour et "
                                   "suivants (non respect). Un jour travaillé est un jour avec au moins un badgeage."),
+        ("Semaines validées", "Semaines (avec badgeages) validées par le manager / semaines terminées. Une "
+                              "semaine validée est verrouillée. « Sans objet » : personne sans manager (CODIR). "
+                              "Feuille Semaines : une semaine coupée par le début ou la fin de la période n'en "
+                              "montre que la partie exportée (dates Du / Au)."),
         ("Confidentialité", "Aucune position GPS n'est enregistrée : seul le résultat du contrôle l'est."),
     ]
     for i, (k, v) in enumerate(lignes_legende, 3):

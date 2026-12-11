@@ -21,6 +21,7 @@ from app.services.pointages import (
     saisie_manuelle,
     syntheses,
 )
+from app.services.semaines import charger_validations, etats_semaines
 from app.services.temps import ajouter_mois, aujourd_hui, fin_de_mois, format_date, format_heure_fr, vers_local
 from app.templating import rediriger, rendre
 
@@ -77,6 +78,7 @@ def mes_badgeages(request: Request, mois: str | None = None, u: Utilisateur = De
     s = syntheses(db, [u], debut, fin)[0]
     prec, suiv = ajouter_mois(annee, m, -1), ajouter_mois(annee, m, 1)
     return rendre(request, "salarie/historique.html", s=s, jours=journees_en_liste(s), annee=annee, mois=m,
+                  etats=etats_semaines(s, charger_validations(db, [u.id], debut, fin)),
                   corriger_soi=peut_corriger(db, u, u), durees=not u.forfait_jours,
                   prec=f"{prec[0]}-{prec[1]:02d}",
                   suiv=f"{suiv[0]}-{suiv[1]:02d}" if date(*suiv, 1) <= j else None)

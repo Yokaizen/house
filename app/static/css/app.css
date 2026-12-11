@@ -182,6 +182,8 @@ p { margin: 0 0 .8em; }
 .pastille.attente { background: var(--warning-bg); color: var(--warning-text); border-color: transparent; }
 .pastille.grave { background: var(--danger-bg); color: var(--danger-text); border-color: transparent; }
 .pastille.vigilance { background: var(--warning-bg); color: var(--warning-text); border-color: transparent; }
+.pastille.validee { background: var(--success-bg); color: var(--success-text); border-color: transparent; }
+form.en-ligne { display: inline-block; margin: 0 0 0 8px; }
 .pastille.info { background: var(--paper); color: var(--muted); }
 .heure-manuelle { border-bottom: 2px dashed var(--navy); }
 

@@ -14,7 +14,16 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db import SessionLocal
-from app.models import JOURS_FORFAIT_DEFAUT, Audit, Etablissement, Parametre, Pointage, SessionAuth, Utilisateur
+from app.models import (
+    JOURS_FORFAIT_DEFAUT,
+    Audit,
+    Etablissement,
+    Parametre,
+    Pointage,
+    SessionAuth,
+    Utilisateur,
+    ValidationSemaine,
+)
 from app.security import hacher
 from app.services.temps import aujourd_hui, local_vers_utc
 
@@ -46,7 +55,7 @@ STATUTS_DEMO = {"M001": ("cadre", None), "S005": ("cadre_forfait", JOURS_FORFAIT
 
 
 def vider(db: Session) -> None:
-    for table in (Pointage, SessionAuth, Audit, Parametre):
+    for table in (ValidationSemaine, Pointage, SessionAuth, Audit, Parametre):
         db.execute(delete(table))
     db.query(Utilisateur).update({"manager_id": None})
     db.execute(delete(Utilisateur))
@@ -138,6 +147,14 @@ def _badgeages(db: Session, u: dict[str, Utilisateur]) -> None:
         tard = j.weekday() == 1 and j + timedelta(days=1) < hier
         ajout("S005", "entree", j, 7 if j.weekday() == 2 else 8, 30)
         ajout("S005", "sortie", j, 23 if tard else 19, 45 if not tard else 0)
+
+    # Semaines validées par Sophie : les trois plus anciennes semaines complètes de Lucas, Inès et Hugo
+    # (les plus récentes restent à valider). Une semaine validée est verrouillée pour le manager.
+    lundis = sorted({j - timedelta(days=j.weekday()) for j in ouvres if j - timedelta(days=j.weekday()) >= debut})
+    for mat in ("S001", "S002", "S003"):
+        for lundi in lundis[:3]:
+            db.add(ValidationSemaine(utilisateur_id=u[mat].id, lundi=lundi, valide_par_id=u["M001"].id,
+                                     valide_le=local_vers_utc(lundi + timedelta(days=7), time(10))))
 
     # Hugo : temps partiel (lundi, mardi, jeudi), une journée longue et un départ oublié.
     for n, j in enumerate(x for x in ouvres if x.weekday() in (0, 1, 3)):

@@ -55,11 +55,15 @@ Pour tester plusieurs rôles en même temps, ouvrez une fenêtre de navigation p
 - [ ] Ouvrir Inès : les postes de nuit sont rattachés au jour d'arrivée.
 - [ ] Poste de nuit : sur une ligne d'Inès sans départ (ou avec un autre salarié), « Ajouter le départ » à 6 h avec la date de l'arrivée : le départ est placé au lendemain, sans message d'erreur.
 - [ ] Corriger un badgeage de Hugo, avec un motif.
+- [ ] « N semaine(s) à valider » : ouvrir la page Validations et valider une semaine de Lucas. Ses trois semaines les plus anciennes sont déjà validées : dans son détail, la ligne « Semaine » indique « Validée par Sophie Lefèvre » et les lignes de ces semaines n'ont plus de bouton de correction.
+- [ ] Ouvrir Lucas : le week-end travaillé affiche « 6 jours d'affilée » (orange) le samedi et « 7 jours d'affilée ou plus » (rouge) le dimanche.
 - [ ] Vérifier que Chloé (`S004`) n'apparaît pas dans l'équipe.
-- [ ] Ouvrir Camille (cadre au forfait jours) : jours travaillés, aucune durée, seule l'alerte « Repos insuffisant ».
+- [ ] Ouvrir Camille (cadre au forfait jours) : jours travaillés, aucune durée, seules les alertes de repos.
 
 **En tant que RH** (`RH01`)
 - [ ] Ouvrir Camille : les jours travaillés et la durée badgée (indicative) sont visibles.
+- [ ] Ouvrir Lucas : sur une semaine validée, « Annuler la validation » rend la semaine de nouveau modifiable par le manager.
+- [ ] Exporter (Excel) : feuille « Semaines » et colonne « Semaines validées » ; export des heures de nuit : colonnes « Semaines validées » et « Semaine ».
 - [ ] Administration › Utilisateurs : changer le statut d'un salarié (le contrat se préremplit : 36h45 ou 218 jours ; il s'affiche en heures et minutes, et se saisit 36h45, 36:45 ou 36,75).
 - [ ] Vérifier que les Paramètres et les Établissements ne sont pas accessibles.
 - [ ] Suivi global › « Exporter les heures de nuit » sur le mois précédent : les postes de nuit d'Inès y figurent.

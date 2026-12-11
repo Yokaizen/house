@@ -1,6 +1,29 @@
 {% extends "base.html" %}
-{% block titre %}Saisies à valider{% endblock %}
+{% block titre %}Validations{% endblock %}
 {% block contenu %}
+<h1>Semaines à valider</h1>
+<p class="discret">Les semaines terminées des {{ nb_semaines }} dernières semaines, avec des badgeages, pas encore validées.
+  Une semaine validée ne peut plus être modifiée (sauf par les RH). Vérifiez-la d'abord dans le détail du salarié.</p>
+<div class="feuille defilant">
+<table>
+  <thead><tr><th>Collaborateur</th><th>Semaine</th><th>Décision</th></tr></thead>
+  <tbody>
+  {% for u, e in semaines %}
+  <tr>
+    <td class="nom"><a href="/equipe/{{ u.id }}?periode=perso&debut={{ e.lundi.isoformat() }}&fin={{ e.dimanche.isoformat() }}">{{ u.nom_complet }}</a></td>
+    <td>Semaine {{ e.lundi.isocalendar()[1] }}, du {{ e.lundi|date_fr }} au {{ e.dimanche|date_fr }}</td>
+    <td>{% if e.bloquant %}<span class="pastille attente">{{ e.bloquant }}</span>
+      {% else %}<form method="post" action="/equipe/{{ u.id }}/semaines/{{ e.lundi.isoformat() }}/valider" class="actions">
+        <input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="retour" value="/validations">
+        <button class="bouton petit">Valider la semaine</button></form>{% endif %}</td>
+  </tr>
+  {% else %}
+  <tr class="vide"><td colspan="3">Aucune semaine à valider.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
 <h1>Saisies manuelles à valider</h1>
 {% if not actif %}<p class="lecture">La validation des saisies manuelles des salariés n'est pas activée : leurs saisies sont prises en compte directement. Les saisies des managers, RH et administrateurs qui ont un manager passent toujours ici.</p>{% endif %}
 <div class="feuille defilant">
