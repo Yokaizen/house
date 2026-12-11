@@ -171,6 +171,8 @@ async def enregistrer_utilisateur(request: Request, u: Utilisateur = Depends(exi
     except ValueError:
         erreurs.append("Date de sortie invalide.")
         date_sortie = None
+    # « aucun » = « Pas de manager » (choix volontaire) ; vide = manager non renseigné.
+    sans_manager = form.get("manager_id") == "aucun"
     manager_id = int(form["manager_id"]) if (form.get("manager_id") or "").isdigit() else None
     if manager_id and cible and (manager_id == cible.id or _cree_un_cycle(db, cible.id, db.get(Utilisateur, manager_id))):
         erreurs.append("Ce lien hiérarchique créerait une boucle.")
@@ -190,6 +192,7 @@ async def enregistrer_utilisateur(request: Request, u: Utilisateur = Depends(exi
     cible.matricule, cible.nom, cible.prenom, cible.email, cible.role = matricule, nom, prenom, email, role
     cible.etablissement_id = int(form["etablissement_id"]) if (form.get("etablissement_id") or "").isdigit() else None
     cible.manager_id = manager_id
+    cible.sans_manager = sans_manager and manager_id is None
     cible.heures_hebdo = heures
     cible.statut, cible.jours_forfait = statut, jours_forfait
     cible.teletravail_autorise = form.get("teletravail_autorise") == "on"

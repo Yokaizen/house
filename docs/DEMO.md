@@ -30,11 +30,11 @@ Le mot de passe est le même pour tous les comptes : **`Proximy2026`**
 |---|---|---|
 | `ADMIN` | Administrateur | Tout, y compris l'administration |
 | `RH01` | RH | Vue globale, corrections, fiches salariés et import CSV |
-| `M001` | Manager (Sophie Lefèvre), cadre hors forfait | Son équipe : Lucas, Inès, Hugo, Camille |
+| `M001` | Manager (Sophie Lefèvre), cadre hors forfait, « Pas de manager » (comme le CODIR) | Son équipe : Lucas, Inès, Hugo, Camille |
 | `S001` | Salarié (Lucas Bernard) | Journée, télétravail le vendredi (mention « Domicile »), une journée mixte site/domicile, un oubli, des départs hors zone |
 | `S002` | Salariée (Inès Moreau) | Postes de nuit badgés depuis un ordinateur |
 | `S003` | Salarié (Hugo Garcia) | Temps partiel, un départ oublié, une journée longue |
-| `S004` | Salariée (Chloé Roux) | Agence de Créteil, sans manager, une position refusée |
+| `S004` | Salariée (Chloé Roux) | Agence de Créteil, manager non renseigné, une position refusée |
 | `S005` | Salariée (Camille Fontaine) | Cadre au forfait jours : suivi en jours, longues journées sans alerte de durée, quelques repos de moins de 11 h |
 
 Pour tester plusieurs rôles en même temps, ouvrez une fenêtre de navigation privée pour le second compte.
