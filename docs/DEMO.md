@@ -45,6 +45,7 @@ Pour tester plusieurs rôles en même temps, ouvrez une fenêtre de navigation p
 - [ ] Badger son arrivée, puis son départ. Le navigateur demande l'autorisation de localisation.
 - [ ] Refuser la localisation et vérifier que le badgeage est enregistré avec « Position refusée ».
 - [ ] « J'ai oublié de badger » : saisir un oubli d'hier, puis le retrouver dans « Mes badgeages ».
+- [ ] « Mes badgeages » : la durée de chaque journée est affichée, mais aucun total (semaine, mois, écart au contrat) ; ces totaux ne sont visibles que par le manager.
 - [ ] Essayer de saisir un oubli datant de plus de 7 jours : la saisie est refusée.
 
 **En tant que manager** (`M001`)

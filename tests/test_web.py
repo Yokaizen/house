@@ -462,6 +462,9 @@ def test_mes_badgeages_affiche_les_semaines_vides(client_de, donnees, db):
     page = client_de("sal").get("/mes-badgeages?mois=2026-11").text
     assert page.count('class="semaine"') == 6
     ligne = page.split("Semaine 46</td>")[1].split("</tr>")[0]
+    assert " h " not in ligne  # pas de cumul pour le salarié lui-même
+    page = client_de("chef").get(f"/equipe/{donnees['sal'].id}?periode=perso&debut=2026-11-01&fin=2026-11-30").text
+    ligne = page.split("Semaine 46</td>")[1].split("</tr>")[0]
     assert "0 h 00" in ligne and "Contrat 35 h 00" in ligne
 
 
@@ -656,3 +659,32 @@ def test_pas_de_manager_fiche_et_import(client_de, db, donnees):
     db.expire_all()
     d1 = db.query(Utilisateur).filter_by(matricule="D001").one()
     assert not d1.sans_manager and d1.manager_id == par["D003"].id
+
+
+def test_cumuls_reserves_a_l_encadrement(client_de, db, donnees):
+    """Personne ne voit ses propres cumuls d'heures ; le manager, les RH et les admins voient ceux des autres."""
+    from app.services.temps import local_vers_utc
+    sal, chef = donnees["sal"], donnees["chef"]
+    j = aujourd_hui() - timedelta(days=1)
+    for qui in (sal, chef, donnees["rh"]):
+        db.add(Pointage(utilisateur_id=qui.id, type="entree", horodatage=local_vers_utc(j, time(8)), zone_statut="dans_zone"))
+        db.add(Pointage(utilisateur_id=qui.id, type="sortie", horodatage=local_vers_utc(j, time(15, 13)),
+                        zone_statut="dans_zone"))
+    db.commit()
+    periode = f"periode=perso&debut={j.isoformat()}&fin={j.isoformat()}"
+    # Le salarié : la durée du jour, mais ni total, ni théorique, ni écart.
+    page = client_de("sal").get(f"/mes-badgeages?mois={j:%Y-%m}").text
+    assert "7 h 13" in page and page.count("7 h 13") == 1
+    assert "Durée badgée" not in page and "Durée théorique" not in page and "Écart" not in page
+    assert "Jours travaillés" in page
+    # Son manager voit tout.
+    detail = client_de("chef").get(f"/equipe/{sal.id}?{periode}").text
+    assert "Durée badgée" in detail and "Écart" in detail and detail.count("7 h 13") >= 3
+    # Le manager sur ses propres badgeages : pas de cumul non plus.
+    soi = client_de("chef").get(f"/equipe/{chef.id}?{periode}").text
+    assert "Durée badgée" not in soi and "Durée théorique" not in soi
+    # Suivi global des RH : leur propre ligne sans cumul, celles des autres avec.
+    suivi = client_de("rh").get(f"/equipe?{periode}").text
+    ligne_rh = suivi.split("RH01")[1].split("</tr>")[0]
+    ligne_sal = suivi.split("SAL01")[1].split("</tr>")[0]
+    assert "7 h 13" not in ligne_rh and "7 h 13" in ligne_sal

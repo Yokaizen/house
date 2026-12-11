@@ -57,21 +57,22 @@
     <tbody>
     {% for s in lignes %}
       {% set c = s.compte_alertes() %}
-      {% set sans_duree = s.forfait and (not moi.vue_globale or s.utilisateur.id == moi.id) %}
+      {% set soi = s.utilisateur.id == moi.id %}{# sa propre ligne (RH, admin) : pas de cumul d'heures #}
+      {% set sans_duree = s.forfait and (not moi.vue_globale or soi) %}
       <tr>
         <td class="nom"><a href="/equipe/{{ s.utilisateur.id }}?{{ requete }}"><strong>{{ s.utilisateur.nom }} {{ s.utilisateur.prenom }}</strong></a>
           <div class="discret">{{ s.utilisateur.matricule }}{% if s.utilisateur.manager and moi.vue_globale %} · {{ s.utilisateur.manager.nom_complet }}{% endif %}</div>
           {% if s.forfait %}<div class="discret">Forfait jours : <strong>{{ s.jours_badges }} j travaillé(s)</strong></div>{% endif %}</td>
         {% if moi.vue_globale %}<td class="masque-mobile">{{ s.utilisateur.etablissement.nom if s.utilisateur.etablissement else '–' }}</td>{% endif %}
         <td class="num">{{ s.jours_travailles }}</td>
-        <td class="num">{% if sans_duree %}<span class="discret">–</span>{% else %}<strong>{{ s.duree|duree }}</strong>{% endif %}</td>
-        {% if s.forfait %}<td class="num"><span class="discret" title="Cadre au forfait jours">–</span></td><td class="num"><span class="discret">–</span></td>
+        <td class="num">{% if sans_duree or soi %}<span class="discret">–</span>{% else %}<strong>{{ s.duree|duree }}</strong>{% endif %}</td>
+        {% if s.forfait or soi %}<td class="num"><span class="discret" title="Cadre au forfait jours">–</span></td><td class="num"><span class="discret">–</span></td>
         {% else %}<td class="num">{{ s.duree_attendue|duree }}</td>
         <td class="num {{ 'negatif' if s.ecart.total_seconds() < 0 }}">{{ s.ecart|duree(true) }}</td>{% endif %}
         {% set pm = s.par_mois() %}
-        {% for cle in mois %}<td class="num">{{ pm.get(cle)|duree if pm.get(cle) and not sans_duree else '–' }}</td>{% endfor %}
+        {% for cle in mois %}<td class="num">{{ pm.get(cle)|duree if pm.get(cle) and not sans_duree and not soi else '–' }}</td>{% endfor %}
         {% if f.vue == 'semaine' %}{% set sems = {} %}{% for x in s.semaines() %}{% set _ = sems.update({(x.annee, x.numero): x}) %}{% endfor %}
-          {% for cle in colonnes %}{% set x = sems.get(cle) %}<td class="num">{% if not x or not x.jours %}<span class="discret">–</span>{% elif sans_duree %}{{ x.jours }} j{% else %}{{ x.duree|duree }}{% endif %}</td>{% endfor %}
+          {% for cle in colonnes %}{% set x = sems.get(cle) %}<td class="num">{% if not x or not x.jours %}<span class="discret">–</span>{% elif sans_duree or soi %}{{ x.jours }} j{% else %}{{ x.duree|duree }}{% endif %}</td>{% endfor %}
         {% elif f.vue == 'jour' %}
           {% for d in colonnes %}{% set jo = s.journees.get(d) %}<td class="num {{ 'weekend' if d.weekday() >= 5 }}">{% if not jo %}<span class="discret">–</span>{% elif sans_duree %}<span title="Jour travaillé">✓</span>{% else %}{{ jo.duree|duree }}{% endif %}</td>{% endfor %}
         {% endif %}

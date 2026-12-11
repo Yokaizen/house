@@ -1,6 +1,8 @@
 {# Tableau jour par jour. Variables : jours, s ; facultatives : corriger, valider, retour, csrf,
-   durees (faux : cadre au forfait jours vu par lui-même ou son manager, sans aucune durée). #}
+   durees (faux : cadre au forfait jours vu par lui-même ou son manager, sans aucune durée).
+   Les cumuls (total de la semaine) ne sont jamais montrés à la personne elle-même : seulement à son encadrement. #}
 {% set avec_durees = durees is not defined or durees or not s.forfait %}
+{% set avec_cumuls = moi.id != s.utilisateur.id %}
 {% from "partials/macros.html" import badgeage, alertes %}
 {% set semaines = {} %}{% for sem in s.semaines() %}{% set _ = semaines.update({(sem.annee, sem.numero): sem}) %}{% endfor %}
 <table>
@@ -11,8 +13,8 @@
     {% if (jour.weekday() == 6 or loop.first) and cle in semaines %}
       {% set sem = semaines[cle] %}
       <tr class="semaine"><td colspan="3">Semaine {{ sem.numero }}</td>
-        <td class="num">{{ sem.duree|duree if avec_durees else sem.jours ~ ' j' }}</td>
-        <td colspan="{{ 2 if corriger or valider else 1 }}">{% if sem.contrat is not none %}Contrat {{ sem.contrat|duree }}{% else %}{{ sem.jours }} jour(s) travaillé(s){% endif %} {{ alertes(sem.alertes) }}</td></tr>
+        <td class="num">{% if not avec_durees %}{{ sem.jours ~ ' j' }}{% elif avec_cumuls %}{{ sem.duree|duree }}{% endif %}</td>
+        <td colspan="{{ 2 if corriger or valider else 1 }}">{% if sem.contrat is none %}{{ sem.jours }} jour(s) travaillé(s){% elif avec_cumuls %}Contrat {{ sem.contrat|duree }}{% endif %} {{ alertes(sem.alertes) }}</td></tr>
     {% endif %}
     {% if j and j.postes %}
       {% for poste in j.postes %}
