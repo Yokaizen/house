@@ -118,6 +118,13 @@ def _badgeages(db: Session, u: dict[str, Utilisateur]) -> None:
               precision_m=None if n == 7 else 20)
         ajout("S004", "sortie", j, 15, 40)
 
+    # Lucas : un week-end travaillé (inventaire), soit 6 puis 7 jours d'affilée (alertes orange et rouge).
+    samedis = [debut + timedelta(days=i) for i in range(42) if (debut + timedelta(days=i)).weekday() == 5
+               and debut + timedelta(days=i - 5) >= debut and debut + timedelta(days=i + 1) < hier]
+    for j in (samedis[1], samedis[1] + timedelta(days=1)):
+        ajout("S001", "entree", j, 9)
+        ajout("S001", "sortie", j, 12, 30)
+
     # Inès : postes de nuit du lundi au jeudi, badgés depuis un ordinateur. Dernière arrivée
     # avant-hier, pour que le départ du lendemain ne tombe pas dans le futur.
     for n, j in enumerate(x for x in ouvres if x.weekday() < 4 and x < hier):
@@ -153,7 +160,7 @@ def main(args: list[str]) -> int:
             vider(db)
         charger(db)
     print("Données de démonstration chargées.")
-    print(f"Identifiants : ADMIN, RH01, M001, S001 à S004. Mot de passe : {MOT_DE_PASSE}")
+    print(f"Identifiants : ADMIN, RH01, M001, S001 à S005. Mot de passe : {MOT_DE_PASSE}")
     return 0
 
 

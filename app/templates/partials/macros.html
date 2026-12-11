@@ -12,7 +12,7 @@
 {%- endmacro %}
 
 {% macro alertes(liste) -%}
-{% for a in liste %}<span class="pastille {{ 'grave' if a in ALERTES_GRAVES else 'info' }}">{{ ALERTES[a] }}</span> {% endfor %}
+{% for a in liste %}<span class="pastille {{ 'vigilance' if a in ALERTES_ORANGE else ('grave' if a in ALERTES_GRAVES else 'info') }}">{{ ALERTES[a] }}</span> {% endfor %}
 {%- endmacro %}
 
 {% macro filtre_periode(f, PERIODES) -%}

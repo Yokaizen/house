@@ -76,7 +76,7 @@
         {% elif f.vue == 'jour' %}
           {% for d in colonnes %}{% set jo = s.journees.get(d) %}<td class="num {{ 'weekend' if d.weekday() >= 5 }}">{% if not jo %}<span class="discret">–</span>{% elif sans_duree %}<span title="Jour travaillé">✓</span>{% else %}{{ jo.duree|duree }}{% endif %}</td>{% endfor %}
         {% endif %}
-        <td>{% for a, n in c.items() if a in ALERTES_GRAVES %}<span class="pastille grave">{{ COMPTEURS.get(a, ALERTES[a]) }} : {{ n }}{{ ' sem.' if a == 'duree_semaine' else ('' if a in COMPTEURS else ' j') }}</span> {% else %}<span class="discret">–</span>{% endfor %}
+        <td>{% for a, n in c.items() if a in ALERTES_GRAVES %}<span class="pastille {{ 'vigilance' if a in ALERTES_ORANGE else 'grave' }}">{{ COMPTEURS.get(a, ALERTES[a]) }} : {{ n }}{{ ' sem.' if a == 'duree_semaine' else ('' if a in COMPTEURS else ' j') }}</span> {% else %}<span class="discret">–</span>{% endfor %}
           {% if c.get('en_attente') %}<span class="pastille attente">{{ c.en_attente }} à valider</span>{% endif %}</td>
         <td class="num">{{ c.get('manuel', 0) }}</td>
       </tr>

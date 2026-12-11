@@ -721,3 +721,18 @@ def test_contrat_36h45_saisie_et_affichage(client_de, db, donnees):
     admin.post("/admin/import", data={"csrf_token": admin.csrf}, files={"fichier": ("u.csv", csv, "text/csv")})
     par = {x.matricule: x for x in db.query(Utilisateur).filter(Utilisateur.matricule.in_(["E002", "E003"]))}
     assert float(par["E002"].heures_hebdo) == 28.75 and float(par["E003"].heures_hebdo) == 36.75
+
+
+def test_pastilles_jours_d_affilee_orange_et_rouge(client_de, db, donnees):
+    from app.services.temps import local_vers_utc
+    sal = donnees["sal"]
+    debut = aujourd_hui() - timedelta(days=10)
+    for i in range(7):
+        j = debut + timedelta(days=i)
+        db.add(Pointage(utilisateur_id=sal.id, type="entree", horodatage=local_vers_utc(j, time(9)), zone_statut="dans_zone"))
+        db.add(Pointage(utilisateur_id=sal.id, type="sortie", horodatage=local_vers_utc(j, time(12)), zone_statut="dans_zone"))
+    db.commit()
+    page = client_de("chef").get(f"/equipe/{sal.id}?periode=perso&debut={debut.isoformat()}&fin={aujourd_hui().isoformat()}").text
+    assert '<span class="pastille vigilance">6 jours d&#39;affilée</span>' in page
+    assert '<span class="pastille grave">7 jours d&#39;affilée ou plus</span>' in page
+    assert '<span class="pastille grave">Repos insuffisant</span>' not in page

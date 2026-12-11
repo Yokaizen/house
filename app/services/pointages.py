@@ -432,12 +432,18 @@ ALERTES = {
     "manuel": "Saisie manuelle",
     "en_attente": "Saisie à valider",
     "duree_semaine": "Durée hebdomadaire élevée",
+    "jours_6": "6 jours d'affilée",
+    "jours_7": "7 jours d'affilée ou plus",
 }
+# Repos hebdomadaire : alerte orange au 6e jour travaillé d'affilée, rouge à partir du 7e.
+JOURS_AFFILEE_ORANGE, JOURS_AFFILEE_ROUGE = 6, 7
 # Libellés des compteurs du suivi global (nombre de jours concernés).
 COMPTEURS = {"hors_zone": "Jours avec hors zone"}
 # Alertes signalant un point de vigilance (les autres sont informatives).
 ALERTES_GRAVES = {"sortie_manquante", "entree_manquante", "duree_jour", "amplitude", "repos", "hors_zone",
-                  "duree_semaine"}
+                  "duree_semaine", "jours_6", "jours_7"}
+# Parmi elles, celles affichées en orange (à surveiller) plutôt qu'en rouge.
+ALERTES_ORANGE = {"jours_6"}
 
 
 @dataclass
@@ -502,6 +508,7 @@ class Journee:
     postes: list[Poste] = field(default_factory=list)
     alertes: list[str] = field(default_factory=list)
     repos_avant: timedelta | None = None
+    jours_affilee: int = 1  # rang de ce jour dans une suite de jours travaillés consécutifs
 
     @property
     def duree(self) -> timedelta:
@@ -532,8 +539,12 @@ def construire_journees(postes: list[Poste], regles: dict, forfait_jours: bool =
         journees.setdefault(poste.jour, Journee(poste.jour)).postes.append(poste)
 
     fin_precedente: datetime | None = None
+    jour_precedent: date | None = None
     for jour in sorted(journees):
         j = journees[jour]
+        if jour_precedent is not None and jour == jour_precedent + timedelta(days=1):
+            j.jours_affilee = journees[jour_precedent].jours_affilee + 1
+        jour_precedent = jour
         # Chaque alerte est rattachée au poste (à la ligne) qu'elle concerne.
         for poste in j.postes:
             poste.alertes = []
@@ -557,6 +568,11 @@ def construire_journees(postes: list[Poste], regles: dict, forfait_jours: bool =
             j.repos_avant = premier_debut - fin_precedente
             if j.repos_avant < timedelta(hours=regles["alerte_repos_quotidien_h"]):
                 premier.alertes.insert(0, "repos")
+        # Repos hebdomadaire (tous statuts, forfait jours compris), sur la ligne de la 1re arrivée.
+        if j.jours_affilee >= JOURS_AFFILEE_ROUGE:
+            premier.alertes.insert(0, "jours_7")
+        elif j.jours_affilee == JOURS_AFFILEE_ORANGE:
+            premier.alertes.insert(0, "jours_6")
         if not forfait_jours and j.duree > timedelta(hours=regles["alerte_duree_jour_h"]):
             dernier.alertes.append("duree_jour")
         if not forfait_jours and j.amplitude and j.amplitude > timedelta(hours=regles["alerte_amplitude_h"]):
@@ -671,8 +687,8 @@ def syntheses(db: Session, utilisateurs: list[Utilisateur], debut: date, fin: da
         return []
     regles = P.tous(db)
     duree_max = timedelta(hours=regles["duree_max_poste_h"])
-    # Marge d'un jour avant (poste de nuit, repos) et après (départ le lendemain).
-    borne_inf = debut_jour_utc(debut - timedelta(days=1))
+    # Marge avant (poste de nuit, repos, jours travaillés d'affilée) et après (départ le lendemain).
+    borne_inf = debut_jour_utc(debut - timedelta(days=JOURS_AFFILEE_ROUGE))
     borne_sup = debut_jour_utc(fin + timedelta(days=2))
     ids = [u.id for u in utilisateurs]
     par_utilisateur: dict[int, list[Pointage]] = defaultdict(list)
