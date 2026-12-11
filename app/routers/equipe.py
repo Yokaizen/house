@@ -26,7 +26,7 @@ from app.services.pointages import (
     syntheses,
     valider_saisie,
 )
-from app.services.temps import ajouter_mois, aujourd_hui, fin_de_mois
+from app.services.temps import ajouter_mois, aujourd_hui, fin_de_mois, format_date, format_heure_fr
 from app.templating import PERIODES, mois_entre, periode, rediriger, rendre
 
 router = APIRouter()
@@ -182,16 +182,19 @@ def _retour(uid: int, retour: str) -> str:
 
 @router.post("/equipe/{uid}/ajout", dependencies=[Depends(verifier_csrf)])
 def ajout(uid: int, type: str = Form(...), jour: date = Form(...), heure: time = Form(...),
-          motif: str = Form(""), retour: str = Form(""), u: Utilisateur = Depends(utilisateur_connecte),
-          db: Session = Depends(get_db)):
+          motif: str = Form(""), retour: str = Form(""), reference: str = Form(""),
+          u: Utilisateur = Depends(utilisateur_connecte), db: Session = Depends(get_db)):
     cible = _cible(db, u, uid)
     if not peut_corriger(db, u, cible):
         raise AccesRefuse()
+    present = db.get(Pointage, int(reference)) if reference.isdigit() else None
     try:
-        ajout_par_responsable(db, u, cible, type, jour, heure, motif)
+        p = ajout_par_responsable(db, u, cible, type, jour, heure, motif, present)
     except ErreurMetier as e:
         return rediriger(_retour(uid, retour), str(e), "erreur")
-    return rediriger(_retour(uid, retour), "Badgeage ajouté.")
+    libelle = "Arrivée" if p.type == "entree" else "Départ"
+    return rediriger(_retour(uid, retour), f"{libelle} ajouté{'e' if p.type == 'entree' else ''} le "
+                                           f"{format_date(p.horodatage)} à {format_heure_fr(p.horodatage)}.")
 
 
 @router.post("/pointages/{pid}/modifier", dependencies=[Depends(verifier_csrf)])

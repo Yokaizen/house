@@ -53,6 +53,7 @@ Pour tester plusieurs rôles en même temps, ouvrez une fenêtre de navigation p
 - [ ] Cocher « Avec alertes ».
 - [ ] Affichage « Par semaine », puis « Par jour » sur le mois en cours : les heures de chacun, et des coches (✓) pour Camille, au forfait jours.
 - [ ] Ouvrir Inès : les postes de nuit sont rattachés au jour d'arrivée.
+- [ ] Poste de nuit : sur une ligne d'Inès sans départ (ou avec un autre salarié), « Ajouter le départ » à 6 h avec la date de l'arrivée : le départ est placé au lendemain, sans message d'erreur.
 - [ ] Corriger un badgeage de Hugo, avec un motif.
 - [ ] Vérifier que Chloé (`S004`) n'apparaît pas dans l'équipe.
 - [ ] Ouvrir Camille (cadre au forfait jours) : jours travaillés, aucune durée, seule l'alerte « Repos insuffisant ».

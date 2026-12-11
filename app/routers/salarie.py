@@ -21,7 +21,7 @@ from app.services.pointages import (
     saisie_manuelle,
     syntheses,
 )
-from app.services.temps import aujourd_hui, fin_de_mois, format_heure_fr, ajouter_mois
+from app.services.temps import ajouter_mois, aujourd_hui, fin_de_mois, format_date, format_heure_fr, vers_local
 from app.templating import rediriger, rendre
 
 router = APIRouter()
@@ -33,7 +33,10 @@ def accueil(request: Request, u: Utilisateur = Depends(utilisateur_connecte), db
     etat = etat_courant(db, u, regles)
     j = aujourd_hui()
     s = syntheses(db, [u], j, j)[0]
-    return rendre(request, "salarie/badger.html", etat=etat, journee=s.journees.get(j),
+    # Postes du jour, y compris un poste de nuit commencé la veille et terminé (ou en cours) aujourd'hui.
+    postes = [p for jour in sorted(s.journees) for p in s.journees[jour].postes
+              if any(vers_local(x.horodatage).date() == j for x in p.pointages) or p.en_cours]
+    return rendre(request, "salarie/badger.html", etat=etat, postes=postes,
                   sans_lieu=not lieux_autorises(db, u, regles))
 
 
@@ -106,8 +109,11 @@ def oubli(
                       jours_max=P.lire(db, "saisie_manuelle_jours_max"), validation=_validation(db, u),
                       aujourdhui=aujourd_hui().isoformat(), valeurs={"type": type, "jour": jour, "heure": heure,
                                                                      "motif": motif})
-    msg = "Saisie enregistrée" + (" : elle sera visible après validation par votre manager."
-                                  if p.statut_validation == "en_attente" else ".")
+    libelle = "Arrivée" if p.type == "entree" else "Départ"
+    quand = f"{libelle} du {format_date(p.horodatage)} à {format_heure_fr(p.horodatage)}"
+    msg = f"Saisie enregistrée ({quand})" + (" : elle sera visible après validation par votre manager."
+                                             if p.statut_validation == "en_attente" else ".")
+    jour = vers_local(p.horodatage).date()
     return rediriger(f"/mes-badgeages?mois={jour:%Y-%m}", msg)
 
 

@@ -87,3 +87,33 @@ def client_de(donnees):
     def fabrique(cle):
         return Client(app).connecter(donnees[cle].matricule)
     return fabrique
+
+
+
+@pytest.fixture
+def horloge(monkeypatch):
+    """Fixe l'heure « actuelle » de l'application : horloge(datetime local sans fuseau).
+    Remplace maintenant_utc et aujourd_hui dans tous les modules de l'application qui les importent."""
+    import sys
+    from datetime import timezone
+
+    from app.services import temps
+    from app.templating import env
+
+    vrais = {"maintenant_utc": temps.maintenant_utc, "aujourd_hui": temps.aujourd_hui}
+    poses: dict[str, set] = {cle: {id(f)} for cle, f in vrais.items()}
+
+    def regler(quand):
+        utc = quand.replace(tzinfo=temps.tz()).astimezone(timezone.utc)
+        faux = {"maintenant_utc": lambda: utc, "aujourd_hui": lambda: quand.date()}
+        for nom, module in list(sys.modules.items()):
+            if module is None or not (nom == "app" or nom.startswith("app.")):
+                continue
+            for cle in vrais:
+                if id(getattr(module, cle, None)) in poses[cle]:
+                    monkeypatch.setattr(module, cle, faux[cle])
+        for cle, f in faux.items():
+            poses[cle].add(id(f))
+        monkeypatch.setitem(env.globals, "aujourd_hui", faux["aujourd_hui"])
+
+    return regler

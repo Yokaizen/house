@@ -180,6 +180,56 @@ def _controler_coherence(db: Session, cible: Utilisateur, type_: str, horodatage
             "En cas d'erreur sur un badgeage existant, demandez une correction.")
 
 
+def ajuster_poste_de_nuit(db: Session, cible: Utilisateur, type_: str, jour: date, heure: time, regles: dict,
+                          reference: Pointage | None = None) -> datetime:
+    """Horodatage d'un badgeage saisi à la main, en tenant compte des postes à cheval sur minuit.
+
+    Un salarié qui arrive la veille au soir et part le lendemain matin saisit souvent la date
+    du poste (la veille) avec l'heure de départ (6 h) : le départ serait alors avant l'arrivée.
+    Dans ce cas, le départ est placé au lendemain. De même, une arrivée saisie le jour d'un
+    départ isolé mais à une heure postérieure (22 h) est placée la veille.
+
+    - reference : le badgeage déjà présent du poste à compléter (« Ajouter le départ » ou
+      « Ajouter l'arrivée » sur une ligne) ; sinon on cherche le poste ouvert concerné.
+    Le changement de jour n'a lieu que si le poste obtenu ne dépasse pas la durée maximale d'un poste."""
+    duree_max = timedelta(hours=regles["duree_max_poste_h"])
+    horodatage = local_vers_utc(jour, heure)
+    lendemain = local_vers_utc(jour + timedelta(days=1), heure)
+    veille = local_vers_utc(jour - timedelta(days=1), heure)
+    if reference is not None:
+        ref = vers_utc(reference.horodatage)
+        if type_ == "sortie" and reference.type == "entree" and horodatage <= ref < lendemain <= ref + duree_max:
+            return lendemain
+        if type_ == "entree" and reference.type == "sortie" and horodatage >= ref > veille >= ref - duree_max:
+            return veille
+        return horodatage
+    existants = db.scalars(
+        select(Pointage).where(Pointage.utilisateur_id == cible.id, Pointage.statut_validation != "refuse",
+                               Pointage.horodatage >= debut_jour_utc(jour - timedelta(days=2)),
+                               Pointage.horodatage < debut_jour_utc(jour + timedelta(days=3)))
+    ).all()
+    postes = apparier(existants, duree_max, maintenant=maintenant_utc())
+    if type_ == "sortie":
+        # Le départ complète déjà un poste ouvert (celui de la veille, par exemple) : date respectée.
+        candidat = Pointage(type="sortie", horodatage=horodatage, statut_validation="valide")
+        poste_candidat = next(x for x in apparier([*existants, candidat], duree_max, maintenant=maintenant_utc())
+                              if candidat in x.pointages)
+        if poste_candidat.entree is not None:
+            return horodatage
+        # Sinon, arrivée sans départ ce jour-là, plus tard que l'heure saisie : départ du lendemain matin.
+        for x in postes:
+            if (x.entree and not x.sortie and vers_local(x.debut).date() == jour
+                    and horodatage < x.debut < lendemain <= x.debut + duree_max):
+                return lendemain
+    elif horodatage > maintenant_utc():
+        # Arrivée « ce soir » encore à venir avant un départ isolé de ce matin : arrivée de la veille.
+        for x in postes:
+            if (x.sortie and not x.entree and vers_local(x.fin).date() == jour
+                    and veille < x.fin <= veille + duree_max):
+                return veille
+    return horodatage
+
+
 def a_un_manager_actif(u: Utilisateur) -> bool:
     return u.manager is not None and u.manager.actif
 
@@ -199,7 +249,8 @@ def saisie_manuelle(db: Session, u: Utilisateur, type_: str, jour: date, heure: 
     if len(motif) < 3:
         raise ErreurMetier("Le motif est obligatoire.")
     regles = P.tous(db)
-    horodatage = local_vers_utc(jour, heure)
+    horodatage = ajuster_poste_de_nuit(db, u, type_, jour, heure, regles)
+    jour = vers_local(horodatage).date()
     if horodatage > maintenant_utc():
         raise ErreurMetier("Impossible de saisir un badgeage dans le futur.")
     limite = aujourd_hui() - timedelta(days=regles["saisie_manuelle_jours_max"])
@@ -243,16 +294,20 @@ def _controler_date_correction(acteur: Utilisateur, *jours: date) -> None:
 
 
 def ajout_par_responsable(db: Session, acteur: Utilisateur, cible: Utilisateur, type_: str,
-                          jour: date, heure: time, motif: str) -> Pointage:
+                          jour: date, heure: time, motif: str, reference: Pointage | None = None) -> Pointage:
+    """Ajout d'un badgeage par un responsable. reference : badgeage présent du poste à compléter."""
     _controler_type(type_)
     motif = (motif or "").strip()
     if len(motif) < 3:
         raise ErreurMetier("Le motif est obligatoire.")
-    _controler_date_correction(acteur, jour)
-    horodatage = local_vers_utc(jour, heure)
+    if reference is not None and reference.utilisateur_id != cible.id:
+        reference = None
+    regles = P.tous(db)
+    horodatage = ajuster_poste_de_nuit(db, cible, type_, jour, heure, regles, reference)
+    _controler_date_correction(acteur, vers_local(horodatage).date())
     if horodatage > maintenant_utc():
         raise ErreurMetier("Impossible de saisir un badgeage dans le futur.")
-    _controler_coherence(db, cible, type_, horodatage, P.tous(db))
+    _controler_coherence(db, cible, type_, horodatage, regles)
     p = Pointage(
         utilisateur_id=cible.id, type=type_, horodatage=horodatage, source="correction",
         zone_statut="non_applicable", motif=motif[:1000], statut_validation="valide",
