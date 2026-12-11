@@ -8,7 +8,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Etablissement, Pointage, Utilisateur
+from app.models import HEURES_DEFAUT, Etablissement, Pointage, Utilisateur
 from app.services import parametres as P
 from app.services.audit import journaliser, instantane
 from app.services.geo import Lieu, evaluer_zone, type_du_lieu
@@ -632,7 +632,7 @@ def syntheses(db: Session, utilisateurs: list[Utilisateur], debut: date, fin: da
     for u in utilisateurs:
         postes = apparier(par_utilisateur[u.id], duree_max)
         resultat.append(Synthese(u, debut, fin, construire_journees(postes, regles, u.forfait_jours),
-                                 u.heures_hebdo or Decimal("35"), regles))
+                                 u.heures_hebdo or HEURES_DEFAUT, regles))
     return resultat
 
 

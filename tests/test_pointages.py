@@ -102,8 +102,8 @@ def test_synthese_contrat(db, donnees):
     db.commit()
     s = syntheses(db, [sal], lundi, lundi + timedelta(days=6))[0]
     assert s.duree == timedelta(hours=40)
-    assert s.duree_attendue == timedelta(hours=35)
-    assert s.ecart == timedelta(hours=5)
+    assert s.duree_attendue == timedelta(hours=36.75)  # contrat par défaut : 36 h 45
+    assert s.ecart == timedelta(hours=3.25)
     assert s.jours_travailles == 5
 
 
@@ -206,7 +206,7 @@ def test_semaines_sans_badgeage_affichees(db, donnees):
     semaines = s.semaines()
     assert [x["numero"] for x in semaines] == [44, 45, 46, 47, 48, 49]
     assert all(x["duree"] == timedelta() for x in semaines)
-    assert semaines[2]["contrat"] == timedelta(hours=35)
+    assert semaines[2]["contrat"] == timedelta(hours=36.75)
 
 
 def test_semaines_vides_limitees_a_la_presence_du_salarie(db, donnees):
@@ -218,3 +218,15 @@ def test_semaines_vides_limitees_a_la_presence_du_salarie(db, donnees):
     db.commit()
     s = syntheses(db, [sal], d(2026, 11, 1), d(2026, 11, 30))[0]
     assert [x["numero"] for x in s.semaines()] == [46, 47]
+
+
+def test_lecture_et_affichage_des_heures_de_contrat():
+    from decimal import Decimal
+    from app.services.temps import format_contrat, lire_heures
+    for texte in ("36h45", "36 h 45", "36H45", "36:45", "36,75", "36.75"):
+        assert lire_heures(texte) == Decimal("36.75"), texte
+    assert lire_heures("35") == Decimal("35") and lire_heures("24h30") == Decimal("24.50") and lire_heures("35h") == 35
+    for texte in ("", "  ", "abc", "36h75", "nan", "inf", "1e1", "1_0", "36,755"):
+        assert lire_heures(texte) is None, texte
+    assert format_contrat(Decimal("36.75")) == "36 h 45" and format_contrat(Decimal("35")) == "35 h 00"
+    assert format_contrat(Decimal("24.5"), saisie=True) == "24h30"

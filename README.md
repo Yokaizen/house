@@ -21,7 +21,7 @@ Application web de badgeage des arrivées et départs des salariés, avec contr�
 
 **Manager** : un manager, « Pas de manager » (membres du CODIR, choix volontaire ; `AUCUN` dans l'import CSV) ou non renseigné (« – »).
 
-**Statut du salarié** : Employé (35 h préremplies), Agent de maîtrise ou Cadre hors forfait (36 h 45), Cadre au forfait jours (218 jours). Les cadres au forfait jours sont suivis en jours travaillés, sans durée affichée pour eux-mêmes ni pour leur manager (visible pour les RH), avec la seule alerte de repos quotidien parmi les alertes de durée. Après la mise à jour, tous les comptes existants sont « Employé » avec leur contrat actuel : les RH doivent ensuite indiquer le bon statut de chacun (fiche salarié ou import CSV avec la colonne `statut`).
+**Statut du salarié** : Employé, Agent de maîtrise ou Cadre hors forfait (36 h 45 préremplies ; les employés à 35 h passent à 36 h 45 lors de la mise à jour), Cadre au forfait jours (218 jours). Les cadres au forfait jours sont suivis en jours travaillés, sans durée affichée pour eux-mêmes ni pour leur manager (visible pour les RH), avec la seule alerte de repos quotidien parmi les alertes de durée. Les contrats s'affichent en heures et minutes (36 h 45) et se saisissent 36h45, 36:45 ou 36,75. Après la mise à jour, tous les comptes existants sont « Employé » : les RH doivent ensuite indiquer le bon statut de chacun (fiche salarié ou import CSV avec la colonne `statut`).
 
 **RH (gestionnaires de paie) et administrateur**
 - Vue globale filtrable par établissement, manager et nom, avec export Excel (synthèse, détail, légende).

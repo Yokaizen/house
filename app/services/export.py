@@ -69,7 +69,7 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
     ws = wb.active
     ws.title = "Synthèse"
     _entete_feuille(ws, "Badgeages : synthèse", debut, fin)
-    entetes = ["Matricule", "Nom", "Prénom", "Établissement", "Manager", "Statut", "Contrat hebdo (h)",
+    entetes = ["Matricule", "Nom", "Prénom", "Établissement", "Manager", "Statut", "Contrat hebdo",
                "Forfait annuel (jours)", "Jours complets", "Jours travaillés (forfait jours)", "Durée badgée",
                "Durée théorique", "Écart", "Alertes", "Saisies manuelles", "Jours avec hors zone"]
     multi_mois = len(mois) > 1
@@ -81,7 +81,7 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
         durees = durees_forfait or not s.forfait
         ligne = [u.matricule, u.nom, u.prenom, u.etablissement.nom if u.etablissement else "",
                  u.manager.nom_complet if u.manager else "", STATUTS.get(u.statut, ""),
-                 None if s.forfait else float(s.heures_contrat), (u.jours_forfait or JOURS_FORFAIT_DEFAUT) if s.forfait else None,
+                 None if s.forfait else _h(timedelta(hours=float(s.heures_contrat))), (u.jours_forfait or JOURS_FORFAIT_DEFAUT) if s.forfait else None,
                  s.jours_travailles, s.jours_badges if s.forfait else None, _h(s.duree) if durees else None,
                  None if s.forfait else _h(s.duree_attendue), None if s.forfait else _h(s.ecart),
                  s.nb_alertes_graves, c.get("manuel", 0), c.get("hors_zone", 0)]
@@ -89,7 +89,7 @@ def exporter_excel(lignes: list[Synthese], debut: date, fin: date, mois: list[tu
             pm = s.par_mois()
             ligne += [_h(pm.get(m, timedelta())) if durees else None for m in mois]
         donnees.append(ligne)
-    formats = {11: _FORMAT_H, 12: _FORMAT_H, 13: _FORMAT_H}
+    formats = {7: _FORMAT_H, 11: _FORMAT_H, 12: _FORMAT_H, 13: _FORMAT_H}
     formats.update({17 + i: _FORMAT_H for i in range(len(mois) if multi_mois else 0)})
     _tableau(ws, 4, entetes, donnees, formats,
              [12, 18, 16, 18, 22, 18, 10, 10, 10, 12, 12, 12, 12, 9, 10, 10] + [12] * len(mois))

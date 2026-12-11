@@ -4,13 +4,13 @@ import io
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import HEURES_PAR_STATUT, JOURS_FORFAIT_DEFAUT, ROLES, Etablissement, Utilisateur
 from app.security import hacher, mdp_temporaire
+from app.services.temps import lire_heures
 from app.services.audit import instantane, journaliser
 from app.services.geocodage import adresse_texte, geocoder
 from app.services.temps import aujourd_hui
@@ -23,7 +23,7 @@ OBLIGATOIRES = {"matricule", "nom", "prenom"}
 EXEMPLE = [
     ["A0001", "Martin", "Julie", "julie.martin@proximy.net", "STAINS", "", "manager", "cadre_forfait", "", str(JOURS_FORFAIT_DEFAUT),
      "oui", "12", "rue de la Paix", "Bâtiment B", "93240", "Stains", ""],
-    ["A0002", "Durand", "Karim", "karim.durand@proximy.net", "STAINS", "A0001", "salarie", "employe", "35", "",
+    ["A0002", "Durand", "Karim", "karim.durand@proximy.net", "STAINS", "A0001", "salarie", "employe", "36h45", "",
      "oui", "4", "allée des Tilleuls", "", "93240", "Stains", ""],
 ]
 _CHAMPS_ADRESSE = ("adresse_numero", "adresse_voie", "adresse_complement", "code_postal", "ville")
@@ -183,10 +183,9 @@ def _traiter_ligne(db: Session, ligne: dict, etablissements: dict, rapport: Rapp
         raise ValueError(f"e-mail « {email} » invalide")
     heures = None
     if ligne.get("heures_hebdo"):
-        try:
-            heures = Decimal(ligne["heures_hebdo"].replace(",", "."))
-        except InvalidOperation:
-            raise ValueError(f"heures_hebdo « {ligne['heures_hebdo']} » invalide") from None
+        heures = lire_heures(ligne["heures_hebdo"])  # 36h45, 36:45 ou 36,75
+        if heures is None:
+            raise ValueError(f"heures_hebdo « {ligne['heures_hebdo']} » invalide")
         if not 0 < heures <= 60:
             raise ValueError("heures_hebdo doit être compris entre 0 et 60")
     statut = _statut(ligne.get("statut", ""))
