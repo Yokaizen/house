@@ -83,7 +83,7 @@ Les agences de démonstration sont placées au centre de chaque commune, pas à 
 
 1. Connectez-vous en `ADMIN`, puis ouvrez Administration › Établissements › **Agence test**.
 2. Saisissez l'adresse de votre bureau et cliquez sur « Localiser l'adresse », ou cliquez directement sur la carte. Enregistrez.
-3. Connectez-vous avec un salarié qui n'a pas encore badgé aujourd'hui (`S003` par exemple : `S001` a déjà terminé sa journée) et badgez.
+3. Connectez-vous avec un salarié qui n'a pas encore badgé aujourd'hui (`S003` par exemple) et badgez.
 
 Sur un ordinateur, la position est souvent approximative (Wi-Fi ou adresse internet). Un résultat « Indéterminé » est donc normal : c'est précisément ce cas que le seuil de précision « ordinateur » sert à repérer. Sous Windows, la localisation doit être activée dans Paramètres › Confidentialité › Localisation.
 
